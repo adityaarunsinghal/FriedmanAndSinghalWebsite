@@ -58,6 +58,8 @@ The hosted site uses the same native RSVP form with an Apps Script bridge. The s
 
 The public Pages deployment cannot read the local SQLite store. Previous local responses stay on the Mac. Public responses use a random browser edit token and are stored privately by Apps Script. Saving from a new browser starts a new household reply. [Service setup and operating notes](google-apps-script/README.md)
 
+The page warms the RSVP connection while idle and keeps it open between visits to the reply card. The last confirmed response is held in page memory, so reopening the card is immediate once loaded. After 30 seconds, the card checks for newer data in the background. A refresh cannot replace fields the guest has started editing, and saves still require the server's matching revision. No response bodies are added to persistent browser storage. Reloading the page starts a new in-memory cache, and a cold Google connection can still take several seconds.
+
 ## Deploy the approved guest view
 
 The existing Pages workflow builds a static release with `bun run build:pages` and publishes `dist/` after a push to `main`. The custom domain is configured in `public/CNAME`. A public repository and Pages site expose the approved photographs, dates, captions, invitation, and frontend code. Anyone with access can download them. The Pages artifact contains no guest workbook, applications, responses, organizer credentials, or local database.

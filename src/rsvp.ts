@@ -1,4 +1,5 @@
 import "./rsvp.css";
+import { replyCache } from "./rsvp-cache";
 import { hostedRsvp } from "./rsvp-transport";
 
 type Attendance = "attending" | "declining";
@@ -55,6 +56,78 @@ async function readResult(response: Response) {
     throw new Error("Invalid reply");
   }
   return { etag, reply: reply as Reply | null };
+}
+
+function rsvpMode() {
+  const familyCopy =
+    document.documentElement.dataset.familyReview === "offline";
+  const responderUrl = import.meta.env.VITE_RSVP_URL?.trim();
+  return {
+    familyCopy,
+    responderUrl,
+    offlineReview:
+      familyCopy || (import.meta.env.MODE === "pages" && !responderUrl),
+  };
+}
+
+function createService(responderUrl?: string) {
+  const lifetime = new AbortController();
+  const hosted = responderUrl
+    ? hostedRsvp(responderUrl, lifetime.signal)
+    : undefined;
+  const signal = () =>
+    AbortSignal.any([
+      lifetime.signal,
+      AbortSignal.timeout(hosted ? 30000 : 15000),
+    ]);
+  const cache = replyCache(async () =>
+    readResult(
+      hosted
+        ? await hosted.request(signal())
+        : await fetch("/api/rsvp", { cache: "no-store", signal: signal() }),
+    ),
+  );
+  const service = {
+    hosted,
+    signal,
+    cache,
+    editInstructions: "You can return in this browser to update it.",
+  };
+  if (hosted) {
+    void hosted.sessionOnly.then((sessionOnly) => {
+      if (sessionOnly) {
+        service.editInstructions =
+          "Your browser has disabled storage. Keep this page open to edit your reply.";
+      }
+    });
+  }
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (!event.persisted) lifetime.abort();
+    },
+    { signal: lifetime.signal },
+  );
+  if (import.meta.hot) import.meta.hot.dispose(() => lifetime.abort());
+  return service;
+}
+
+let pageService: ReturnType<typeof createService> | undefined;
+
+function getService() {
+  const { offlineReview, responderUrl } = rsvpMode();
+  if (offlineReview) return undefined;
+  pageService ??= createService(responderUrl);
+  return pageService;
+}
+
+function warmReply() {
+  const service = getService();
+  if (service && !service.cache.fresh) {
+    void service.cache.refresh().catch(() => {
+      // Opening the card still provides the normal retry action.
+    });
+  }
 }
 
 function element<T extends HTMLElement>(parent: ParentNode, selector: string) {
@@ -125,11 +198,7 @@ function guestFields(id: number, guest?: Guest) {
 }
 
 export function showRsvp(opener: HTMLElement) {
-  const familyCopy =
-    document.documentElement.dataset.familyReview === "offline";
-  const pagesBuild = import.meta.env.MODE === "pages";
-  const responderUrl = import.meta.env.VITE_RSVP_URL?.trim();
-  const offlineReview = familyCopy || (pagesBuild && !responderUrl);
+  const { familyCopy, offlineReview } = rsvpMode();
   const dialog = document.createElement("dialog");
   dialog.className = "rsvp-dialog";
   dialog.setAttribute("aria-labelledby", "rsvp-title");
@@ -198,16 +267,15 @@ export function showRsvp(opener: HTMLElement) {
   let etag = "";
   let isEditing = false;
   let saving = false;
+  let dirty = false;
+  let viewGeneration = 0;
   const lifetime = new AbortController();
-  const hosted =
-    !offlineReview && responderUrl
-      ? hostedRsvp(responderUrl, lifetime.signal)
-      : undefined;
-  let editInstructions = "You can return in this browser to update it.";
+  const service = getService();
+  const hosted = service?.hosted;
   function requestSignal() {
     return AbortSignal.any([
       lifetime.signal,
-      AbortSignal.timeout(hosted ? 30000 : 15000),
+      service?.signal() ?? AbortSignal.timeout(15000),
     ]);
   }
   function updateRowLabels() {
@@ -228,6 +296,7 @@ export function showRsvp(opener: HTMLElement) {
       const index = rows.indexOf(row);
       rows.splice(index, 1);
       row.card.remove();
+      dirty = true;
       updateRowLabels();
       rows[Math.min(index, rows.length - 1)]?.name.focus();
     });
@@ -235,6 +304,7 @@ export function showRsvp(opener: HTMLElement) {
     return row;
   }
   function displayForm(reply: Reply | null) {
+    dirty = false;
     isEditing = reply !== null;
     rows.length = 0;
     cards.replaceChildren();
@@ -263,35 +333,49 @@ export function showRsvp(opener: HTMLElement) {
     if (foodNote) intro.append(" ", foodNote);
     dialog.scrollTop = 0;
   }
-  async function load() {
-    if (offlineReview) return;
+  function showConflict() {
+    error.textContent =
+      "A newer reply was saved in another tab. Load it to continue editing.";
+    error.hidden = false;
+    reload.hidden = false;
+    save.disabled = true;
+  }
+  async function load(background = false) {
+    if (!service) return;
+    const started = ++viewGeneration;
     // A stale edit stays on screen until the guest successfully loads the newer reply.
     const replacing = !form.hidden;
-    retry.hidden = true;
-    reload.disabled = true;
-    editor.disabled = replacing;
-    if (!replacing) intro.textContent = "Opening your reply card…";
+    if (!background) {
+      retry.hidden = true;
+      reload.disabled = true;
+      editor.disabled = replacing;
+      if (!replacing) intro.textContent = "Opening your reply card…";
+    }
     try {
-      const result = await readResult(
-        hosted
-          ? await hosted.request(requestSignal())
-          : await fetch("/api/rsvp", {
-              cache: "no-store",
-              signal: requestSignal(),
-            }),
-      );
-      if (hosted) {
-        if (await hosted.sessionOnly) {
-          editInstructions =
-            "Your browser has disabled storage. Keep this page open to edit your reply.";
+      const result = await service.cache.refresh();
+      if (
+        !result ||
+        lifetime.signal.aborted ||
+        started !== viewGeneration ||
+        saving
+      )
+        return;
+      if (background) {
+        if (result.etag === etag) return;
+        if (dirty) {
+          showConflict();
+          return;
         }
-        element(form, ".rsvp-preview-note").textContent = editInstructions;
       }
+      if (hosted)
+        element(form, ".rsvp-preview-note").textContent =
+          service.editInstructions;
       etag = result.etag;
       displayForm(result.reply);
-      if (replacing) title.focus();
+      if (replacing && !background) title.focus();
     } catch {
-      if (lifetime.signal.aborted) return;
+      if (lifetime.signal.aborted || started !== viewGeneration || background)
+        return;
       if (replacing) {
         error.textContent =
           "The saved reply couldn’t be loaded. Your edits are still here. Please try again.";
@@ -301,8 +385,10 @@ export function showRsvp(opener: HTMLElement) {
         retry.hidden = false;
       }
     } finally {
-      editor.disabled = false;
-      reload.disabled = false;
+      if (started === viewGeneration && !saving) {
+        editor.disabled = false;
+        reload.disabled = false;
+      }
     }
   }
   function displayConfirmation(reply: Reply) {
@@ -341,7 +427,7 @@ export function showRsvp(opener: HTMLElement) {
     contactSummary.hidden = !list.childElementCount;
     title.textContent = "Your reply is saved";
     intro.textContent = hosted
-      ? `Thank you for replying. ${editInstructions}`
+      ? `Thank you for replying. ${service?.editInstructions}`
       : "Thank you for replying. Your RSVP is saved in this local preview. You can return in this browser to update it.";
     form.hidden = true;
     confirmation.hidden = false;
@@ -365,6 +451,10 @@ export function showRsvp(opener: HTMLElement) {
       },
     };
     saving = true;
+    // The save owns the next revision. An older in-flight read may finish, but
+    // cannot update either this form or the cache after this point.
+    viewGeneration++;
+    service?.cache.invalidateRead();
     editor.disabled = true;
     save.disabled = true;
     close.disabled = true;
@@ -380,10 +470,7 @@ export function showRsvp(opener: HTMLElement) {
             signal: requestSignal(),
           });
       if (response.status === 412) {
-        error.textContent =
-          "A newer reply was saved in another tab. Load it to continue editing.";
-        error.hidden = false;
-        reload.hidden = false;
+        showConflict();
         reload.focus();
         return;
       }
@@ -405,6 +492,7 @@ export function showRsvp(opener: HTMLElement) {
       }
       const result = await readResult(response);
       if (!result.reply) throw new Error("Saved reply missing");
+      service?.cache.confirm(result);
       etag = result.etag;
       displayConfirmation(result.reply);
     } catch {
@@ -419,9 +507,18 @@ export function showRsvp(opener: HTMLElement) {
       save.textContent = isEditing ? "Save changes" : "Save RSVP";
     }
   });
-  add.addEventListener("click", () => addRow().name.focus());
-  retry.addEventListener("click", load);
-  reload.addEventListener("click", load);
+  form.addEventListener("input", () => {
+    dirty = true;
+  });
+  form.addEventListener("change", () => {
+    dirty = true;
+  });
+  add.addEventListener("click", () => {
+    dirty = true;
+    addRow().name.focus();
+  });
+  retry.addEventListener("click", () => void load());
+  reload.addEventListener("click", () => void load());
   close.addEventListener("click", () => dialog.close());
   element(confirmation, ".rsvp-done").addEventListener("click", () =>
     dialog.close(),
@@ -466,11 +563,39 @@ export function showRsvp(opener: HTMLElement) {
     save.textContent = "Preview only";
     save.disabled = true;
   } else {
-    void load();
+    const cached = service?.cache.current;
+    if (cached) {
+      etag = cached.etag;
+      if (hosted)
+        element(form, ".rsvp-preview-note").textContent =
+          service.editInstructions;
+      displayForm(cached.reply);
+      if (!service.cache.fresh) void load(true);
+    } else {
+      void load();
+    }
   }
 }
 
 export function setupRsvp() {
+  // Idle work and intent warming share the same read with an immediate click.
+  // Offline/family previews never create an identity or contact the service.
+  if (!rsvpMode().offlineReview) {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(warmReply, { timeout: 2000 });
+    } else {
+      window.setTimeout(warmReply, 1000);
+    }
+    for (const eventName of ["pointerover", "focusin"]) {
+      document.addEventListener(eventName, (event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest("[data-open-rsvp]")
+        )
+          warmReply();
+      });
+    }
+  }
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     const opener = event.target.closest<HTMLElement>("[data-open-rsvp]");

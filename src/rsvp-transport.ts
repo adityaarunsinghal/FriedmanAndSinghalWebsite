@@ -133,6 +133,7 @@ export function hostedRsvp(url: string, lifetime: AbortSignal) {
   lifetime.addEventListener("abort", disconnect, { once: true });
 
   async function request(signal: AbortSignal, save?: Save) {
+    signal = AbortSignal.any([signal, lifetime]);
     const { token } = await identity;
     signal.throwIfAborted();
     connect();
@@ -150,6 +151,8 @@ export function hostedRsvp(url: string, lifetime: AbortSignal) {
       }
       function abort() {
         cleanUp();
+        // Shared reads survive modal closes. A genuine timeout should still
+        // reconnect a broken bridge on retry, including a lost save response.
         if (!pending.size) disconnect();
         reject(signal.reason);
       }
@@ -174,6 +177,10 @@ export function hostedRsvp(url: string, lifetime: AbortSignal) {
       };
       pending.set(requestId, task);
       signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) {
+        abort();
+        return;
+      }
       if (bridge) task.send(bridge.source, bridge.origin);
     });
   }
