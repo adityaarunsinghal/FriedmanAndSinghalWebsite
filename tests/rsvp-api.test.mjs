@@ -1,0 +1,439 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, test } from "bun:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer, preview } from "vite";
+
+const configFile = fileURLToPath(
+  new URL("../vite.config.mjs", import.meta.url),
+);
+const reply = {
+  contact: {
+    email: "test@example.org",
+    phone: "+1 (202) 555-0134 ext. 12",
+    mailingAddress: "123 Test Lane, Apt 2\nAlbany, NY 12207",
+  },
+  guests: [
+    {
+      name: "Test guest",
+      attendance: "attending",
+      meal: "no-preference",
+      dietaryNotes: "Test notes",
+    },
+    {
+      name: "Second guest",
+      attendance: "declining",
+      meal: "no-preference",
+      dietaryNotes: "",
+    },
+  ],
+};
+
+function apiUrl(server) {
+  const address = server.httpServer.address();
+  assert.equal(address.address, "127.0.0.1");
+  return `http://${address.address}:${address.port}/api/rsvp`;
+}
+
+async function load(url, cookie) {
+  const response = await fetch(url, cookie ? { headers: { cookie } } : {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const etag = response.headers.get("etag");
+  assert.ok(etag);
+  const setCookie = response.headers.get("set-cookie");
+  if (!cookie) {
+    assert.match(setCookie, /; HttpOnly/);
+    assert.match(setCookie, /; SameSite=Strict/);
+  }
+  return {
+    cookie: cookie ?? setCookie.split(";", 1)[0],
+    etag,
+    reply: (await response.json()).reply,
+  };
+}
+
+function save(url, session, newReply, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    Origin: new URL(url).origin,
+    ...options.headers,
+  };
+  if (session.cookie) headers.Cookie = session.cookie;
+  if (session.etag) headers["If-Match"] = session.etag;
+  return fetch(url, {
+    method: "PUT",
+    headers,
+    body: options.body ?? JSON.stringify({ reply: newReply }),
+    duplex: "half",
+  });
+}
+
+function readHistory(root, cookie) {
+  const key = createHash("sha256").update(cookie.split("=")[1]).digest("hex");
+  const db = new Database(join(root, ".local/rsvp/rsvp.sqlite"), {
+    readonly: true,
+  });
+  try {
+    const rows = db
+      .prepare(`
+      SELECT revision, saved_at_utc, imported, reply FROM reply_history
+      WHERE edit_key = ? ORDER BY revision
+    `)
+      .all(key);
+    return rows.map((row) => {
+      if (!row.imported) {
+        assert.equal(
+          new Date(row.saved_at_utc).toISOString(),
+          row.saved_at_utc,
+        );
+      }
+      return { ...row, reply: JSON.parse(row.reply) };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+describe("local RSVP API through the Vite development and preview servers", () => {
+  let root, options, dev, built, devUrl, previewUrl;
+  const priorStore = process.env.FAS_RSVP_STORE;
+  const servers = new Set();
+  afterEach(async () => {
+    for (const server of servers) await server.close();
+    servers.clear();
+    if (priorStore !== undefined) process.env.FAS_RSVP_STORE = priorStore;
+    if (root) await rm(root, { recursive: true, force: true });
+  });
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "fas-rsvp-test-"));
+    delete process.env.FAS_RSVP_STORE;
+    options = {
+      root,
+      configFile,
+      logLevel: "silent",
+      server: { port: 0, hmr: false, watch: null },
+      preview: { port: 0 },
+      optimizeDeps: { noDiscovery: true },
+    };
+    for (const dir of [root, join(root, "dist")]) {
+      await mkdir(join(dir, ".local"), { recursive: true });
+      await writeFile(
+        join(dir, "index.html"),
+        "<!doctype html><title>Site</title>",
+      );
+      await writeFile(join(dir, ".local", "private.txt"), "private fixture");
+    }
+    dev = await createServer(options);
+    servers.add(dev);
+    await dev.listen();
+    devUrl = apiUrl(dev);
+    built = await preview(options);
+    servers.add(built);
+    previewUrl = apiUrl(built);
+  });
+
+  test("stores a normalized household, with browser isolation and stale-edit protection", async () => {
+    const session = await load(devUrl);
+    assert.equal(session.reply, null);
+    const second = await load(previewUrl);
+    assert.notEqual(second.cookie, session.cookie);
+    assert.notEqual(second.etag, session.etag);
+    const padded = structuredClone(reply);
+    padded.guests[0].name = " Test guest ";
+    for (const guest of padded.guests) delete guest.meal;
+    padded.contact.email = " test@example.org ";
+    padded.contact.mailingAddress += "\n";
+    const response = await save(devUrl, session, padded);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { reply });
+    const current = await load(previewUrl, session.cookie);
+    assert.equal(current.etag, response.headers.get("etag"));
+    assert.deepEqual(current.reply, reply);
+    assert.equal((await load(devUrl, second.cookie)).reply, null);
+    assert.equal((await save(devUrl, session, reply)).status, 412);
+    assert.equal(
+      (await save(devUrl, { ...second, etag: current.etag }, reply)).status,
+      412,
+    );
+    if (process.platform !== "win32") {
+      assert.equal((await stat(join(root, ".local/rsvp"))).mode & 0o777, 0o700);
+      assert.equal(
+        (await stat(join(root, ".local/rsvp/rsvp.sqlite"))).mode & 0o777,
+        0o600,
+      );
+    }
+  });
+
+  test("opens a previously stored reply and preserves contact across old and new forms", async () => {
+    const token = "a".repeat(64);
+    const cookie = `fas_rsvp_edit=${token}`;
+    const legacyGuest = { ...reply.guests[0], meal: "vegetarian" };
+    const legacy = { guests: [legacyGuest] };
+    const key = createHash("sha256").update(token).digest("hex");
+    await mkdir(join(root, ".local/rsvp"), { mode: 0o700 });
+    const db = new Database(join(root, ".local/rsvp/rsvp.sqlite"));
+    try {
+      db.exec(
+        "CREATE TABLE replies (edit_key TEXT PRIMARY KEY, revision INTEGER NOT NULL, reply TEXT NOT NULL) STRICT",
+      );
+      db.prepare(
+        "INSERT INTO replies (edit_key, revision, reply) VALUES (?, 7, ?)",
+      ).run(key, JSON.stringify(legacy));
+    } finally {
+      db.close();
+    }
+    let current = await load(previewUrl, cookie);
+    const emptyContact = { email: "", phone: "", mailingAddress: "" };
+    assert.deepEqual(current.reply, { ...legacy, contact: emptyContact });
+    assert.match(current.etag, /-7"$/);
+    const imported = {
+      revision: 7,
+      saved_at_utc: null,
+      imported: 1,
+      reply: structuredClone(legacy),
+    };
+    assert.deepEqual(readHistory(root, cookie), [imported]);
+    const addContact = await save(devUrl, current, {
+      ...legacy,
+      contact: reply.contact,
+    });
+    assert.equal(addContact.status, 200);
+    current = await load(previewUrl, cookie);
+    // A cached older form can update the same guests without blanking the new fields.
+    legacyGuest.dietaryNotes = "Updated allergy";
+    assert.equal((await save(devUrl, current, legacy)).status, 200);
+    current = await load(previewUrl, cookie);
+    assert.deepEqual(current.reply, { ...legacy, contact: reply.contact });
+    const changePhone = await save(devUrl, current, {
+      ...legacy,
+      contact: { phone: "+44 20 7946 0154" },
+    });
+    assert.equal(changePhone.status, 200);
+    current = await load(previewUrl, cookie);
+    assert.deepEqual(current.reply.contact, {
+      ...reply.contact,
+      phone: "+44 20 7946 0154",
+    });
+    assert.equal(
+      (await save(devUrl, current, { ...legacy, contact: emptyContact }))
+        .status,
+      200,
+    );
+    assert.deepEqual((await load(devUrl, cookie)).reply, {
+      ...legacy,
+      contact: emptyContact,
+    });
+    const history = readHistory(root, cookie);
+    assert.deepEqual(
+      history.map((row) => row.revision),
+      [7, 8, 9, 10, 11],
+    );
+    assert.deepEqual(history[0], imported);
+    assert.deepEqual(
+      history.slice(1).map((row) => row.imported),
+      [0, 0, 0, 0],
+    );
+    assert.equal(history[1].reply.guests[0].dietaryNotes, "Test notes");
+    assert.equal(history[2].reply.guests[0].dietaryNotes, "Updated allergy");
+    assert.deepEqual(history[3].reply.contact, {
+      ...reply.contact,
+      phone: "+44 20 7946 0154",
+    });
+    assert.deepEqual(history[4].reply.contact, emptyContact);
+  });
+
+  test("rejects invalid data without replacing the saved reply", async () => {
+    const session = await load(devUrl);
+    assert.equal((await save(devUrl, session, reply)).status, 200);
+    const current = await load(devUrl, session.cookie);
+    const guest = reply.guests[0];
+    const invalid = [
+      null,
+      { guests: [] },
+      { guests: Array(13).fill(guest) },
+      ...[
+        null,
+        [],
+        "someone@example.org",
+        { email: 12 },
+        { email: "guest@example.org\ncc@example.org" },
+        { email: "example.org" },
+        { email: `${"a".repeat(251)}@org` },
+        { phone: {} },
+        { phone: "no phone" },
+        { phone: "1\n212" },
+        { phone: "1".repeat(61) },
+        { mailingAddress: 4 },
+        { mailingAddress: "x".repeat(501) },
+      ].map((contact) => ({ ...reply, contact })),
+      ...[
+        { name: "   " },
+        { name: "x".repeat(101) },
+        { attendance: "unknown" },
+        { meal: "unknown" },
+        { dietaryNotes: "x".repeat(501) },
+        { attendance: "declining" },
+      ].map((changes) => ({ guests: [{ ...guest, ...changes }] })),
+    ];
+    for (const value of invalid)
+      assert.equal((await save(devUrl, current, value)).status, 400);
+    assert.equal(
+      (await save(devUrl, current, reply, { body: "{" })).status,
+      400,
+    );
+    assert.equal(
+      (
+        await save(devUrl, current, reply, {
+          headers: { "Content-Type": "text/plain" },
+        })
+      ).status,
+      415,
+    );
+    assert.equal(
+      (await save(devUrl, current, reply, { body: "x".repeat(70_000) })).status,
+      413,
+    );
+    async function* largeBody() {
+      yield "x".repeat(40_000);
+      yield "x".repeat(40_000);
+    }
+    assert.equal(
+      (await save(devUrl, current, reply, { body: largeBody() })).status,
+      413,
+    );
+    assert.equal(
+      (await save(devUrl, { cookie: current.cookie }, reply)).status,
+      428,
+    );
+    assert.equal(
+      (await save(devUrl, { etag: current.etag }, reply)).status,
+      401,
+    );
+    assert.deepEqual(await load(devUrl, session.cookie), current);
+    assert.deepEqual(
+      readHistory(root, session.cookie).map((row) => row.reply),
+      [reply],
+    );
+  });
+
+  test("refuses cross-origin access and keeps private files out of both servers", async () => {
+    const session = await load(devUrl);
+    for (const url of [devUrl, previewUrl]) {
+      assert.equal(
+        (
+          await save(url, session, reply, {
+            headers: { Origin: "http://localhost:9999" },
+          })
+        ).status,
+        403,
+      );
+      for (const headers of [
+        { Origin: "https://example.invalid" },
+        { "Sec-Fetch-Site": "cross-site" },
+        { "X-Forwarded-For": "192.0.2.1" },
+      ]) {
+        assert.equal((await fetch(url, { headers })).status, 403);
+      }
+      const base = new URL(url).origin;
+      for (const path of [
+        "/.local/private.txt",
+        "/.local/rsvp/rsvp.sqlite",
+        `/@fs${root}/.local/rsvp/rsvp.sqlite`,
+      ]) {
+        const response = await fetch(`${base}${path}`);
+        assert.equal(response.status, 403);
+        assert.deepEqual(await response.json(), { error: "Private file." });
+      }
+      assert.equal((await fetch(base)).status, 200);
+    }
+  });
+
+  test("keeps one winning update and holds it across a full server restart", async () => {
+    const session = await load(devUrl);
+    assert.equal((await save(devUrl, session, reply)).status, 200);
+    const current = await load(devUrl, session.cookie);
+    const firstEdit = { guests: [reply.guests[0]], contact: reply.contact };
+    const secondEdit = {
+      guests: [reply.guests[1]],
+      contact: { ...reply.contact, email: "updated@example.org" },
+    };
+    const writes = await Promise.all([
+      save(devUrl, current, firstEdit),
+      save(previewUrl, current, secondEdit),
+    ]);
+    assert.deepEqual(
+      writes.map((response) => response.status).sort(),
+      [200, 412],
+    );
+    const expected = writes[0].status === 200 ? firstEdit : secondEdit;
+    await dev.close();
+    servers.delete(dev);
+    await built.close();
+    servers.delete(built);
+    const reopened = await preview(options);
+    servers.add(reopened);
+    const now = await load(apiUrl(reopened), session.cookie);
+    assert.deepEqual(now.reply, expected);
+    assert.notEqual(now.etag, current.etag);
+    assert.equal(
+      now.etag,
+      writes.find((item) => item.status === 200).headers.get("etag"),
+    );
+    const history = readHistory(root, session.cookie);
+    assert.deepEqual(
+      history.map((row) => row.revision),
+      [1, 2],
+    );
+    assert.deepEqual(
+      history.map((row) => row.imported),
+      [0, 0],
+    );
+    assert.deepEqual(
+      history.map((row) => row.reply),
+      [reply, expected],
+    );
+  });
+
+  test("rolls back the household when a history write fails, then accepts one retry", async () => {
+    const session = await load(devUrl);
+    const db = new Database(join(root, ".local/rsvp/rsvp.sqlite"));
+    const failAppend = `
+      CREATE TRIGGER fail_fixture_history BEFORE INSERT ON reply_history BEGIN
+        SELECT RAISE(ABORT, 'Test history write failure');
+      END;
+    `;
+    try {
+      db.exec(failAppend);
+      assert.equal((await save(devUrl, session, reply)).status, 503);
+      assert.deepEqual(await load(devUrl, session.cookie), session);
+      assert.deepEqual(readHistory(root, session.cookie), []);
+      db.exec("DROP TRIGGER fail_fixture_history");
+      assert.equal((await save(devUrl, session, reply)).status, 200);
+      const saved = await load(devUrl, session.cookie);
+      const edited = { ...reply, guests: [reply.guests[0]] };
+      db.exec(failAppend);
+      assert.equal((await save(devUrl, saved, edited)).status, 503);
+      assert.deepEqual(await load(devUrl, session.cookie), saved);
+      assert.deepEqual(
+        readHistory(root, session.cookie).map((row) => row.reply),
+        [reply],
+      );
+      db.exec("DROP TRIGGER fail_fixture_history");
+      assert.equal((await save(devUrl, saved, edited)).status, 200);
+      assert.equal((await save(devUrl, saved, edited)).status, 412);
+      assert.throws(() => db.exec("UPDATE reply_history SET imported = 1"));
+      assert.throws(() => db.exec("DELETE FROM reply_history"));
+      assert.deepEqual(
+        readHistory(root, session.cookie).map((row) => row.reply),
+        [reply, edited],
+      );
+    } finally {
+      db.close();
+    }
+  });
+});

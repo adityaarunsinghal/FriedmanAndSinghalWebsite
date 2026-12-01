@@ -8,3 +8,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
+family-review/
+# Track only the photographs selected for publication. New candidates stay local.
+public/album/

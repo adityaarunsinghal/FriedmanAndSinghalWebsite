@@ -21,5 +21,26 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.html"],
+      "html": {
+        "experimentalFullSupportEnabled": true,
+        "formatter": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "includes": ["google-apps-script/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ]
 }

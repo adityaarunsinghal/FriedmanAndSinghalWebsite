@@ -1,44 +1,59 @@
 # Friedman & Singhal
 
-A small greeting at [friedmanandsinghal.com](https://friedmanandsinghal.com/),
-inspired by the typography and night-sky background of
-[Adi's personal website](https://adityasinghal.com/).
+A local wedding invitation with an animated envelope, butterfly surprises, a private tour of Mabee Farm’s historic Dutch homes, travel and hotel details, a photo album, and editable household RSVPs.
 
-The page is responsive, contains no tracking, and keeps its greeting visible
-without JavaScript.
+## Run locally with Bun
 
-Click or tap any part of the greeting to reveal the anniversary surprise. The
-celebration also works with a keyboard and respects reduced-motion preferences.
-On November 1, 2026 in New York, it says "Happy Anniversary!!!". On every other
-date it says "Wedding details will be here soon!".
-
-## Development
-
-Use Node.js 26 LTS and the pnpm version pinned in `package.json`.
+The project pins Bun 1.4.5. Bun runs Vite, the SQLite collector, tests and the shareable export. Biome formats and checks the project, including HTML.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+bun install --frozen-lockfile
+bun run check
+bun test
+bun run build
+bun run preview --port 4173 --strictPort
 ```
 
-```sh
-pnpm check
-pnpm test
-pnpm build
-pnpm preview
-```
+Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run dev`. Run `bun run format` to apply Biome formatting and fixes.
 
-The site uses Vite, strict TypeScript, plain CSS, and self-hosted Source Sans Pro.
-Confetti loads only when the greeting is activated. Dependencies are pinned in
-the lockfile, and Dependabot checks for updates weekly.
+## Share privately with family
 
-## Deployment
+`bun run family-review` produces `family-review/Friedman and Singhal - Family Review.html`. Send that file for review. Open it in a browser to see the invitation, album and yellow annotations. It embeds the images, fonts and calendar. Google Maps and the farm-history link open their respective external sites when selected. The offline RSVP shows the fields for review and does not start a collection session or send a response.
 
-Pushing to `main` runs formatting, lint, type, date-boundary tests, build, and
-production dependency checks. GitHub Actions publishes only `dist/` to GitHub
-Pages. Actions are pinned to commit hashes and deployment uses GitHub's
-short-lived credentials.
+Print the invitation from the browser, or save it as a PDF, for relatives whose mail app previews an HTML attachment without running its interactions. The print layout uses the wedding details, hotel information and guest questions from the same site.
 
-The custom domain is configured by `public/CNAME`. Porkbun DNS points the apex
-and `www` to `adityaarunsinghal.github.io`. Registrar credentials belong in the
-operating system's keychain, never in this repository.
+## Current guest information
+
+Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. Guests should arrive by 4:00 p.m. The calendar contains one arrival event. The farm is offering an optional private tour of the historic Dutch homes. A shuttle will take guests from the hotel to the venue.
+
+The guest-facing copy uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 30-room block are the working example. The exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open.
+
+| Material                                                | Source                                           |
+| ------------------------------------------------------- | ------------------------------------------------ |
+| Invitation, venue, shuttle, hotel, highlights, and FAQs | `index.html`                                     |
+| Calendar arrival, 4:00 p.m. in New York                 | `public/wedding-weekend.ics`                     |
+| Invitation artwork and public sample album              | `public/art/`                                    |
+| Approved photographic album and dates                   | `public/album/`, `src/album.ts`                  |
+| Page interactions, album navigation and print styling   | `src/main.ts`, `src/styles.css`                  |
+| Household replies and optional contact fields           | `src/rsvp.ts`, `src/rsvp.css`, `server/rsvp.mjs` |
+| Portable copy generator                                 | `scripts/family-review.mjs`                      |
+
+The deployment album contains 30 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
+
+The paper and floral composition drew on [Posy](https://www.rileygrey.com/designs/preview/70/300/80). The event and travel layout drew on [Soria](https://soria-demo.squarespace.com/) and [Rey](https://rey-demo.squarespace.com/). The [artwork credits](public/licenses/wedding-art.md) list the historical illustrations and reuse terms. The historical society documents the Dutch barn, boats on the Mohawk River, homestead date and wedding address. [Farm history](https://schenectadyhistorical.org/site/mabeefarm/) · [Wedding brochure](https://schenectadyhistorical.org/wp-content/uploads/2023/02/Weddings-at-The-Barn-at-Mabee-Farm.pdf)
+
+## RSVP storage and email
+
+On the Mac, `server/rsvp.mjs` stores one editable household reply per browser in `.local/rsvp/rsvp.sqlite`. Optional email, phone and mailing address are collected once per household. Attendance and allergy notes are recorded per invited guest. Returning to the same hostname in the same browser reopens the reply using a one-year HTTP-only cookie. The local collector does not send email. The SQLite store is Git-ignored and excluded from HTTP file serving. Every accepted save appends the complete reply and a UTC timestamp to `reply_history` in the same SQLite transaction. The private organizer can inspect revisions ordered by `edit_key, revision`. On upgrade, the latest known value of an older household is imported with its original revision and an unknown save time. Earlier overwritten values cannot be reconstructed.
+
+Tests use temporary databases. To run a separate browser test server, set `FAS_RSVP_STORE` to an absolute temporary directory outside the project. The Bun server can read and update replies written by the previous Node server in the existing database.
+
+The hosted site uses the same native RSVP form with an Apps Script bridge. The shared wedding Google account owns the private response workbook. Each successful save records a complete, immutable snapshot in “RSVP history”; “Current RSVPs” displays the latest reply from each browser household. Every save sends a technical notification to the shared organizer inbox and the configured organizer CC. A separate brief guest summary is sent to its configured recipient only on a first reply or when a guest is added. Ordinary edits retain full history without resending the summary. The explicitly invited organizers can view the private workbook. Organizer addresses and the private Sheet ID are stored in Script Properties and the local deployment handoff, outside this repository. Setup test rows were removed after save, edit, history and mail verification.
+
+The public Pages deployment cannot read the local SQLite store. Previous local responses stay on the Mac. Public responses use a random browser edit token and are stored privately by Apps Script. Saving from a new browser starts a new household reply. [Service setup and operating notes](google-apps-script/README.md)
+
+## Deploy the approved guest view
+
+The existing Pages workflow builds a static release with `bun run build:pages` and publishes `dist/` after a push to `main`. The custom domain is configured in `public/CNAME`. A public repository and Pages site expose the approved photographs, dates, captions, invitation, and frontend code. Anyone with access can download them. The Pages artifact contains no guest workbook, applications, responses, organizer credentials, or local database.
+
+The repository Actions variable `RSVP_URL` points to the shared account’s Apps Script `/exec` endpoint. The Pages build uses it to load an invisible bridge while the guest stays in the native form. If this variable is removed, a later build falls back to a clear preview with submission disabled. There is no dependency on a loopback API from the public site. This setting is visible to guests. Store organizer-only Sheets, mail credentials and edit tokens outside the public repository and Pages build. Verify initial save, edit, owner alert, and revision history in the chosen collector before collecting real responses. [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)

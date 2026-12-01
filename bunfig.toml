@@ -1,0 +1,6 @@
+[install]
+exact = true
+
+[run]
+# Run Vite and other JavaScript command-line tools with the project runtime.
+bun = true

@@ -1,34 +1,551 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#091128" />
-    <meta name="description" content="Hi P&C and J&A" />
-    <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>Hi P&amp;C and J&amp;A</title>
-    <link rel="canonical" href="https://friedmanandsinghal.com/" />
-    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Hi P&amp;C and J&amp;A" />
-    <meta property="og:description" content="A little hello from Friedman &amp; Singhal." />
-    <meta property="og:url" content="https://friedmanandsinghal.com/" />
-    <link rel="stylesheet" href="/src/styles.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f5ed">
+    <meta
+      name="description"
+      content="The wedding invitation of Friedman and Singhal. Explore the wedding day, plan your stay, and reply."
+    >
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Friedman &amp; Singhal · The Wedding</title>
+    <link rel="icon" href="/wedding-mark.svg" type="image/svg+xml">
+    <link
+      rel="preload"
+      href="/fonts/cormorant-medium.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    >
+    <link rel="stylesheet" href="/src/styles.css">
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <canvas id="particles" aria-hidden="true"></canvas>
-    <main aria-live="polite" aria-atomic="true">
-      <h1 id="greeting" class="greeting-title">
-        <button id="greeting-button" type="button">
-          Hi <span class="names">P&amp;C</span> and <span class="names">J&amp;A</span>
+    <a class="skip-link" href="#main">Skip to invitation</a>
+    <svg
+      class="icon-library"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <symbol id="i-mail" viewBox="0 0 24 24">
+        <rect x="2.6" y="4.7" width="18.8" height="14.5" rx="1.6" />
+        <path d="m3 6 9 7 9-7M3.5 18l6-6m11 6-6-6" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M4 12h15m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24">
+        <path d="M12 4v15m-5-5 5 5 5-5" />
+      </symbol>
+      <symbol id="i-leaf" viewBox="0 0 24 24">
+        <path d="M4 20C8 11 14 9 20 5M8 15C5 9 11 4 20 4c-.4 6-2 13-12 11Z" />
+      </symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z" />
+        <circle cx="12" cy="9" r="2.4" />
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path d="M12 20 4 12c-5-6 3-12 8-5 5-7 13-1 8 5Z" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M4.5 12h15M12 4.5v15" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-fleur" viewBox="0 0 40 26">
+        <path
+          d="M2 13c5-4 11-4 15 0-4 4-10 4-15 0Zm36 0c-5-4-11-4-15 0 4 4 10 4 15 0ZM20 12c-6-4-5-8 0-11 5 3 6 7 0 11Zm0 2c-6 4-5 8 0 11 5-3 6-7 0-11Z"
+        />
+      </symbol>
+    </svg>
+    <header class="site-header" id="top">
+      <div class="header-inner">
+        <a
+          class="brand"
+          href="#top"
+          aria-label="Friedman and Singhal, invitation home"
+          ><span class="monogram" aria-hidden="true">F<span>&amp;</span>S</span
+          ><span class="brand-title">Friedman <i>&amp;</i> Singhal</span></a
+        >
+        <nav class="desktop-navigation" aria-label="Main navigation">
+          <a href="#weekend">Wedding day</a><a href="#stay">Travel &amp; stay</a
+          ><a href="#story">Our story</a>
+        </nav>
+        <button class="header-rsvp" type="button" data-open-rsvp>
+          RSVP <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
         </button>
-      </h1>
-      <h1 id="celebration" class="greeting-title" tabindex="-1" hidden>
-        Wedding details will be here soon!
-      </h1>
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-label="Open navigation"
+          aria-controls="mobile-menu"
+          aria-expanded="false"
+        >
+          <span></span><span></span>
+        </button>
+      </div>
+      <nav id="mobile-menu" aria-label="Mobile navigation" hidden>
+        <a href="#weekend">Wedding day</a><a href="#stay">Travel &amp; stay</a
+        ><a href="#story">Our story</a><a href="#questions">Guest questions</a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero" id="invitation" aria-labelledby="couple-names">
+        <div class="hero-inner layout-width">
+          <div class="hero-copy">
+            <p class="eyebrow hero-eyebrow"><span></span>The wedding of</p>
+            <h1 id="couple-names">Friedman<br><i>&amp;</i> Singhal</h1>
+            <div class="hero-facts">
+              <span>September 4, 2027</span
+              ><i class="fact-diamond" aria-hidden="true"></i
+              ><span>Mabee Farm, New York</span>
+            </div>
+            <button
+              class="primary-button invite-open"
+              type="button"
+              data-open-invitation
+            >
+              <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg
+              >Open invitation
+            </button>
+          </div>
+          <div class="still-life">
+            <div class="postmark" aria-hidden="true">
+              <span>MOHAWK VALLEY</span><b>04 SEP</b><small>NEW YORK</small>
+            </div>
+            <div class="post-lines" aria-hidden="true"></div>
+            <button
+              class="stationery"
+              type="button"
+              data-open-invitation
+              aria-label="Open the sealed wedding invitation"
+            >
+              <span class="envelope" aria-hidden="true">
+                <span class="envelope-back"></span>
+                <span class="liner"></span>
+                <span class="insert"
+                  ><span class="insert-border"
+                    ><span class="insert-monogram">F <i>&amp;</i> S</span
+                    ><svg aria-hidden="true" class="insert-fleur">
+                      <use href="#i-fleur" />
+                    </svg></span
+                  ></span
+                >
+                <span class="pocket"></span><span class="fold fold-left"></span
+                ><span class="fold fold-right"></span
+                ><span class="fold fold-bottom"></span>
+                <span class="wax"
+                  ><span>F<i>&amp;</i>S</span></span
+                >
+              </span>
+              <img
+                class="bouquet"
+                src="/art/botanical.webp"
+                alt=""
+                width="270"
+                height="385"
+              >
+            </button>
+            <img
+              class="resting-butterfly butterfly-one"
+              src="/art/butterfly.webp"
+              width="80"
+              height="60"
+              alt=""
+            >
+            <img
+              class="resting-butterfly butterfly-two"
+              src="/art/butterfly.webp"
+              width="48"
+              height="37"
+              alt=""
+            >
+            <span class="paper-caption" aria-hidden="true"
+              >With love, F &amp; S</span
+            >
+          </div>
+        </div>
+        <div class="hero-rule layout-width" aria-hidden="true">
+          <span></span><svg aria-hidden="true"><use href="#i-fleur" /></svg
+          ><span></span>
+        </div>
+      </section>
+      <section
+        class="guide layout-width"
+        id="guide"
+        aria-labelledby="guide-title"
+      >
+        <div class="section-heading">
+          <h2 id="guide-title">The wedding guide</h2>
+          <p>
+            <span class="guide-instruction-icon" aria-hidden="true">↳</span>
+            Tap a card to explore
+          </p>
+        </div>
+        <div class="guide-grid">
+          <button
+            class="guide-card"
+            id="weekend"
+            aria-controls="weekend-panel"
+            aria-expanded="false"
+            type="button"
+            data-guide="weekend"
+          >
+            <span class="card-art garden-art"
+              ><img
+                src="/art/garden.webp"
+                width="560"
+                height="215"
+                alt=""
+              ></span
+            ><span class="card-body"
+              ><span
+                ><strong>Wedding day</strong
+                ><small>When &amp; where to join us</small></span
+              ><span class="card-action"
+                ><svg aria-hidden="true" class="icon">
+                  <use href="#i-plus" />
+                </svg></span
+              ></span
+            >
+          </button>
+          <div class="guide-panel" id="weekend-panel" hidden>
+            <p class="eyebrow">Saturday, September 4, 2027</p>
+            <h3>An evening at Mabee Farm</h3>
+            <p class="panel-intro">
+              Mabee Farm Historic Site · Rotterdam Junction, New York
+            </p>
+            <p class="arrival-note">
+              Please arrive by <strong>4:00 p.m.</strong>
+            </p>
+            <a
+              class="text-link map-link"
+              href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
+              target="_blank"
+              rel="noopener"
+              >Open in Google Maps
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-pin" />
+              </svg></a
+            >
+            <div class="tour-intro">
+              <h4>A private tour for our guests</h4>
+              <p>
+                Mabee Farm is opening its historic Dutch homes for a private
+                tour on our wedding day. If you’d like to join, come explore the
+                rooms of a Mohawk River homestead that dates back to 1705. The
+                tour is entirely optional.
+              </p>
+              <p class="planning-note">Tour time and meeting spot to come.</p>
+            </div>
+            <div class="faqs venue-discovery">
+              <details>
+                <summary>
+                  A peek around Mabee Farm<span class="summary-chevron"></span>
+                </summary>
+                <p>
+                  Look closely at the Dutch barn. Wooden pegs hold together its
+                  timber frame, built in the 1760s.
+                </p>
+                <p>
+                  Down by the Mohawk River, the farm keeps replicas of the
+                  flat-bottomed freight boats called <i>bateaux</i>. Boats like
+                  these once carried goods along the river.
+                </p>
+                <a
+                  class="text-link"
+                  href="https://schenectadyhistorical.org/site/mabeefarm/"
+                  >Explore the farm’s history
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-arrow" />
+                  </svg></a
+                >
+              </details>
+            </div>
+            <a
+              class="text-link"
+              href="/wedding-weekend.ics"
+              download="friedman-singhal-wedding.ics"
+              >Add the wedding to your calendar
+              <svg aria-hidden="true" class="icon">
+                <use href="#i-down" />
+              </svg></a
+            >
+          </div>
+          <button
+            class="guide-card"
+            id="stay"
+            aria-controls="stay-panel"
+            aria-expanded="false"
+            type="button"
+            data-guide="stay"
+          >
+            <span class="card-art stay-art"
+              ><img src="/art/stay.webp" width="560" height="215" alt=""></span
+            ><span class="card-body"
+              ><span
+                ><strong>Travel &amp; stay</strong
+                ><small>Getting here &amp; settling in</small></span
+              ><span class="card-action"
+                ><svg aria-hidden="true" class="icon">
+                  <use href="#i-plus" />
+                </svg></span
+              ></span
+            >
+          </button>
+          <div class="guide-panel" id="stay-panel" hidden>
+            <p class="eyebrow">Rotterdam Junction, New York</p>
+            <h3>Getting to Mabee Farm</h3>
+            <p class="panel-intro">
+              Mabee Farm Historic Site<br>1100 Main Street, Rotterdam Junction,
+              NY 12150
+            </p>
+            <a
+              class="text-link map-link"
+              href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
+              target="_blank"
+              rel="noopener"
+              >Open in Google Maps
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-pin" />
+              </svg></a
+            >
+            <div class="room-preview">
+              <h3>Hampton Inn Schenectady Downtown</h3>
+              <p>
+                We’ve set aside <mark>30 rooms</mark> for our guests at the
+                <mark>Hampton Inn</mark>
+                on State Street, right in downtown Schenectady.
+              </p>
+              <p>
+                Booking instructions will follow.
+                <mark
+                  ><em
+                    >(Adi will send a spreadsheet with details on who needs a
+                    room and who has other plans.)</em
+                  ></mark
+                >
+              </p>
+              <a
+                class="text-link map-link"
+                href="https://www.google.com/maps/search/?api=1&amp;query=Hampton+Inn+Schenectady+Downtown%2C+450+State+Street%2C+Schenectady%2C+NY"
+                target="_blank"
+                rel="noopener"
+                >Hotel on Google Maps
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-pin" />
+                </svg></a
+              >
+            </div>
+            <p>
+              A shuttle will take guests from the hotel to Mabee Farm.
+              <mark>Pickup time and meeting spot to come.</mark>
+            </p>
+            <p>
+              Friday, September 3 and Sunday, September 5 are travel days for
+              anyone staying over.
+            </p>
+          </div>
+          <button
+            class="guide-card"
+            id="story"
+            aria-controls="story-panel"
+            aria-expanded="false"
+            type="button"
+            data-guide="story"
+          >
+            <span class="card-art story-art"
+              ><img src="/art/story.webp" width="560" height="215" alt=""></span
+            ><span class="card-body"
+              ><span
+                ><strong>Our story</strong
+                ><small>Moments &amp; memories</small></span
+              ><span class="card-action"
+                ><svg aria-hidden="true" class="icon">
+                  <use href="#i-plus" />
+                </svg></span
+              ></span
+            >
+          </button>
+          <div class="guide-panel story-panel" id="story-panel" hidden>
+            <figure class="story-picture">
+              <img
+                id="album-image"
+                src="/album/abu-dhabi.webp"
+                loading="lazy"
+                alt="Ingrid leans over Adi’s shoulder in a mirror framed by colorful fabrics."
+              >
+              <figcaption id="album-caption" aria-live="polite">
+                <span id="album-date" class="photo-date"></span
+                ><span id="album-title"
+                  >A mirror selfie in Abu Dhabi, on the NYU trip where we became
+                  friends.</span
+                >
+              </figcaption>
+            </figure>
+            <div>
+              <p class="eyebrow">The album</p>
+              <h3>Our story, in pictures</h3>
+              <p class="panel-intro" id="album-intro">
+                From our first adventures in Abu Dhabi to weekends with family,
+                a few photographs we love.
+              </p>
+              <div class="album-navigation">
+                <button
+                  type="button"
+                  id="previous-page"
+                  aria-label="Previous album page"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-arrow" />
+                  </svg>
+                </button><span id="album-count">1 of 30</span
+                ><button
+                  type="button"
+                  id="next-page"
+                  aria-label="Next album page"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-arrow" />
+                  </svg>
+                </button>
+              </div>
+              <details class="album-picker">
+                <summary>
+                  Browse photos<span class="summary-chevron"></span>
+                </summary>
+                <div class="album-thumbs"></div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section
+        class="guest-notes layout-width"
+        id="questions"
+        aria-labelledby="questions-title"
+      >
+        <div class="notes-heading">
+          <svg aria-hidden="true" class="fleur"><use href="#i-fleur" /></svg>
+          <h2 id="questions-title">Good to know</h2>
+        </div>
+        <div class="faqs">
+          <details>
+            <summary>
+              What should I wear?<span class="summary-chevron"></span>
+            </summary>
+            <p>
+              Please wear <mark>cocktail attire</mark>. A suit, a cocktail
+              dress, a dressy jumpsuit, or tailored separates would all fit the
+              occasion. Choose shoes that feel steady on grass.
+            </p>
+          </details>
+          <details>
+            <summary>
+              When should I reply?<span class="summary-chevron"></span>
+            </summary>
+            <p>
+              Please reply by <mark>July 15, 2027</mark>. You can reopen your
+              reply in this browser to update attendance, allergies, or contact
+              details.
+            </p>
+            <button class="text-link" type="button" data-open-rsvp>
+              Open my RSVP
+              <svg aria-hidden="true" class="icon"><use href="#i-arrow" /></svg>
+            </button>
+          </details>
+          <details>
+            <summary>
+              Can you accommodate dietary needs?<span
+                class="summary-chevron"
+              ></span>
+            </summary>
+            <p>
+              All food will be vegan.
+              <mark data-food-note><em>(It might not be.)</em></mark>
+              Our food vendor is
+              <mark class="vendor-placeholder"
+                >madeupfoodvendor.com <em>(placeholder)</em></mark
+              >. Tell us about allergies or other dietary needs for each
+              attending guest in your RSVP. You can update those notes later.
+            </p>
+          </details>
+          <details>
+            <summary>
+              What if it rains?<span class="summary-chevron"></span>
+            </summary>
+            <p>
+              We’ll post the weather plan here once we’ve worked out the details
+              with the farm.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="reply-section" aria-labelledby="reply-title">
+        <svg aria-hidden="true" class="fleur"><use href="#i-fleur" /></svg>
+        <h2 id="reply-title">Will you join us?</h2>
+        <p>Kindly reply by <mark>July 15, 2027</mark>.</p>
+        <button class="primary-button" type="button" data-open-rsvp>
+          <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>Send
+          or edit your RSVP
+        </button>
+      </section>
     </main>
+    <footer class="site-footer layout-width">
+      <a href="#top" class="footer-names">Friedman <i>&amp;</i> Singhal</a
+      ><span>September 4, 2027 · Mohawk Valley</span
+      ><a href="#top" class="back-top">Back to top ↑</a>
+    </footer>
+    <dialog
+      class="invitation-dialog"
+      id="invitation-dialog"
+      aria-labelledby="invitation-title"
+    >
+      <div class="formal-card">
+        <button
+          type="button"
+          class="dialog-close"
+          data-close-invitation
+          aria-label="Close invitation"
+        >
+          <svg aria-hidden="true" class="icon"><use href="#i-x" /></svg>
+        </button>
+        <div class="formal-inner">
+          <svg aria-hidden="true" class="fleur"><use href="#i-fleur" /></svg>
+          <p class="eyebrow">Together with their families</p>
+          <h2 id="invitation-title">Friedman<br><i>&amp;</i> Singhal</h2>
+          <p class="formal-line">
+            invite you to join them on their wedding day
+          </p>
+          <p class="formal-date">Saturday, September 4, 2027</p>
+          <p>Mabee Farm Historic Site<br>Rotterdam Junction, New York</p>
+          <p>Please arrive by 4:00 p.m.</p>
+          <p>
+            <a
+              class="text-link map-link"
+              href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
+              target="_blank"
+              rel="noopener"
+              >Open in Google Maps
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-pin" />
+              </svg></a
+            >
+          </p>
+          <button class="primary-button" data-invitation-rsvp type="button">
+            <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg
+            >Kindly RSVP
+          </button>
+        </div>
+      </div>
+    </dialog>
+    <noscript
+      ><div class="noscript">
+        Enable JavaScript to open the invitation, explore the guide, and save
+        your RSVP.
+      </div></noscript
+    >
   </body>
 </html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Wedding RSVP connection</title>
+  </head>
+  <body data-origin="<?= origin ?>" data-channel="<?= channel ?>">
+    <script>
+    (() => {
+      const { origin, channel } = document.body.dataset;
+      // HtmlService puts this document inside its own Google iframe. The wedding
+      // page owns the outermost frame on both the live site and local preview.
+      const weddingPage = window.top;
+      if (window === weddingPage || !origin || !channel) return;
+      window.addEventListener("message", (event) => {
+        if (event.source !== weddingPage || event.origin !== origin) return;
+        const message = event.data;
+        if (
+          !message ||
+          message.channel !== channel ||
+          typeof message.requestId !== "string" ||
+          !/^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(
+            message.requestId,
+          )
+        )
+          return;
+        if (message.type !== "rsvp-read" && message.type !== "rsvp-save")
+          return;
+        const respond = (result) => {
+          weddingPage.postMessage(
+            {
+              type: "rsvp-result",
+              channel,
+              requestId: message.requestId,
+              ...result,
+            },
+            origin,
+          );
+        };
+        const runner = google.script.run
+          .withSuccessHandler(respond)
+          .withFailureHandler(() => {
+            respond({
+              status: 503,
+              error: "The RSVP service is unavailable. Please try again.",
+            });
+          });
+        if (message.type === "rsvp-read") {
+          runner.readReply({ token: message.token });
+        } else {
+          runner.saveReply({
+            token: message.token,
+            requestId: message.requestId,
+            etag: message.etag,
+            reply: message.reply,
+          });
+        }
+      });
+      weddingPage.postMessage({ type: "rsvp-ready", channel }, origin);
+    })();
+    </script>
+  </body>
+</html>

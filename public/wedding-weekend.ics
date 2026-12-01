@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Friedman and Singhal//Wedding//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:preview-wedding-202709@friedmanandsinghal.com
+DTSTAMP:20261201T164442Z
+SEQUENCE:3
+DTSTART:20270904T200000Z
+SUMMARY:Arrive at Mabee Farm for the Friedman & Singhal wedding
+LOCATION:Mabee Farm Historic Site\, 1100 Main Street\,
+  Rotterdam Junction\, NY 12150
+DESCRIPTION:Please arrive by 4:00 p.m. New York time.
+END:VEVENT
+END:VCALENDAR
