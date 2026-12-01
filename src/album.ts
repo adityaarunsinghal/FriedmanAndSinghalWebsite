@@ -49,7 +49,7 @@ export const albumPages: AlbumPage[] = [
     image: "/album/nyu-dance.webp",
     date: "February 29, 2020",
     title: "Back in New York and dating, we went to an NYU dance together.",
-    alt: "Adi and Ingrid stand arm in arm on a dance floor lit up in purple.",
+    alt: "Johanne and Adi stand arm in arm on a dance floor lit up in purple.",
   },
   {
     image: "/album/together-again.webp",
@@ -68,7 +68,7 @@ export const albumPages: AlbumPage[] = [
     image: "/album/six-flags.webp",
     date: "June 13, 2021",
     title: "A road trip to Six Flags with friends.",
-    alt: "Adi and Ingrid smile cheek to cheek beside the open car door.",
+    alt: "Johanne and Adi smile cheek to cheek beside the open car door.",
   },
   {
     image: "/album/us-open.webp",
@@ -80,7 +80,7 @@ export const albumPages: AlbumPage[] = [
     image: "/album/first-diwali.webp",
     date: "September 15, 2021",
     title: "Ingrid’s first Diwali, with Adi and friends.",
-    alt: "Friends in colorful outfits turn to each other and laugh, with Ingrid and Adi in the middle.",
+    alt: "Friends in colorful outfits turn to each other and laugh, with Johanne and Adi in the middle.",
   },
   {
     image: "/album/meeting-the-singhals.webp",
@@ -106,13 +106,13 @@ export const albumPages: AlbumPage[] = [
     date: "May 17, 2022",
     title:
       "Graduating from NYU together, two years after that trip to Abu Dhabi.",
-    alt: "Ingrid and Adi smile in their purple graduation gowns and black mortarboards.",
+    alt: "Johanne and Adi smile in their purple graduation gowns and black mortarboards.",
   },
   {
     image: "/album/graduation-dinner.webp",
     date: "May 17, 2022",
     title: "Graduation dinner was the first time our families met in person.",
-    alt: "Ingrid and Adi sit with both sets of parents and Adi’s brother around two low restaurant tables.",
+    alt: "Johanne and Adi sit with both sets of parents and Adi’s brother around two low restaurant tables.",
   },
   {
     image: "/album/seattle-hike.webp",
@@ -130,19 +130,19 @@ export const albumPages: AlbumPage[] = [
     image: "/album/san-juan-islands.webp",
     date: "March 25, 2023",
     title: "Two window seats on our day trip to the San Juan Islands.",
-    alt: "Adi and Ingrid lean together with drinks beside a wide window overlooking the water.",
+    alt: "Johanne and Adi lean together with drinks beside a wide window overlooking the water.",
   },
   {
     image: "/album/mugs-in-philly.webp",
     date: "September 14, 2023",
     title: "Pizza and mug decorating with Ingrid’s labmates in Philadelphia.",
-    alt: "Ingrid and Adi join a group selfie as friends hold their hand-decorated mugs up to the camera.",
+    alt: "Johanne and Adi join a group selfie as friends hold their hand-decorated mugs up to the camera.",
   },
   {
     image: "/album/rocky-run.webp",
     date: "November 9, 2024",
     title: "Running the Rocky Run together in Philadelphia.",
-    alt: "Ingrid and Adi wear matching black race shirts in a crowd of runners, with the skyline behind them.",
+    alt: "Johanne and Adi wear matching black race shirts in a crowd of runners, with the skyline behind them.",
   },
   {
     image: "/album/new-york.webp",
@@ -166,7 +166,7 @@ export const albumPages: AlbumPage[] = [
     image: "/album/austin.webp",
     date: "August 30, 2025",
     title: "Dressed up for a friend’s wedding in Austin.",
-    alt: "Adi and Ingrid kiss beside tall windows overlooking sunlit trees, wearing a dark suit and a long black dress.",
+    alt: "Johanne and Adi kiss beside tall windows overlooking sunlit trees, wearing a dark suit and a long black dress.",
   },
   {
     image: "/album/proposal.webp",
@@ -192,7 +192,7 @@ export const albumPages: AlbumPage[] = [
     date: "September 14, 2025",
     title:
       "Adi made a wall of memories for the surprise engagement party. Five and a half years fit on it.",
-    alt: "Adi and Ingrid stand beneath a display of photos and red heart balloons, with rose petals at their feet.",
+    alt: "Johanne and Adi stand beneath a display of photos and red heart balloons, with rose petals at their feet.",
   },
   {
     image: "/album/golden-gate.webp",
@@ -211,18 +211,18 @@ export const albumPages: AlbumPage[] = [
     image: "/album/riverside-portrait.webp",
     date: "November 1, 2025",
     title: "Just the two of us by the river.",
-    alt: "Adi and Ingrid smile shoulder to shoulder in the sunshine with bright autumn leaves behind them.",
+    alt: "Johanne and Adi smile shoulder to shoulder in the sunshine with bright autumn leaves behind them.",
   },
   {
     image: "/album/riverside-family.webp",
     date: "November 1, 2025",
     title: "With Ingrid’s parents by the Mohawk River.",
-    alt: "Ingrid and Adi stand between her parents, with the river and gold-colored trees in the background.",
+    alt: "Johanne and Adi stand between her parents, with the river and gold-colored trees in the background.",
   },
   {
     image: "/album/thanksgiving.webp",
     date: "November 28, 2025",
     title: "Saying goodbye to Ingrid’s family after Thanksgiving in Plainview.",
-    alt: "Ingrid and Adi lean into the foreground of a selfie as the family gathers behind them and waves.",
+    alt: "Johanne and Adi lean into the foreground of a selfie as the family gathers behind them and waves.",
   },
 ];
