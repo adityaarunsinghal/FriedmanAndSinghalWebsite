@@ -5,6 +5,38 @@ type AlbumPage = {
   alt: string;
 };
 
+export function createAlbumNavigation<T>(options: {
+  length: number;
+  load: (index: number) => Promise<T>;
+  show: (index: number, image: T) => void;
+  pending: () => void;
+  failed: (index: number) => void;
+}) {
+  let displayed = 0;
+  let intended = 0;
+  let request = 0;
+  async function select(index: number) {
+    intended = ((index % options.length) + options.length) % options.length;
+    const target = intended;
+    const generation = ++request;
+    options.pending();
+    try {
+      const image = await options.load(target);
+      if (generation !== request) return;
+      options.show(target, image);
+      displayed = target;
+    } catch {
+      if (generation !== request) return;
+      intended = displayed;
+      options.failed(target);
+    }
+  }
+  return {
+    select,
+    turn: (direction: number) => select(intended + direction),
+  };
+}
+
 export const albumPages: AlbumPage[] = [
   {
     image: "/album/abu-dhabi.webp",

@@ -1553,6 +1553,9 @@ mark em {
   border: 1px solid var(--olive);
   transform: rotate(45deg);
 }
+.album-retry[hidden] {
+  display: none;
+}
 .album-picker {
   margin-top: 12px;
 }

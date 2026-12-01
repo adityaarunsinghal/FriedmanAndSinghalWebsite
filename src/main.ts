@@ -1,4 +1,4 @@
-import { albumPages } from "./album";
+import { albumPages, createAlbumNavigation } from "./album";
 import { setupRsvp, showRsvp } from "./rsvp";
 
 setupRsvp();
@@ -217,28 +217,100 @@ letter
 
 const photoPicker = document.querySelector<HTMLDetailsElement>(".album-picker");
 const thumbnails = document.querySelector<HTMLElement>(".album-thumbs");
+let albumFrame = document.querySelector<HTMLImageElement>("#album-image");
+const albumFigure = albumFrame?.closest("figure");
+const albumCount = document.querySelector("#album-count");
+const albumCaption = document.querySelector("#album-title");
+const albumDate = document.querySelector("#album-date");
+const albumStatus = document.createElement("p");
+albumStatus.className = "panel-intro";
+albumStatus.setAttribute("role", "status");
+albumStatus.hidden = true;
+const retryPhoto = document.createElement("button");
+retryPhoto.type = "button";
+retryPhoto.className = "text-link album-retry";
+retryPhoto.textContent = "Try again";
+retryPhoto.hidden = true;
+photoPicker?.before(albumStatus, retryPhoto);
 let albumPage = 0;
-function turnPage(direction: number) {
-  albumPage = (albumPage + direction + albumPages.length) % albumPages.length;
-  const page = albumPages[albumPage];
-  const image = document.querySelector<HTMLImageElement>("#album-image");
-  const count = document.querySelector("#album-count");
-  const caption = document.querySelector("#album-title");
-  const date = document.querySelector("#album-date");
-  if (date) {
-    date.textContent = page?.date ?? "";
+let failedPage = 0;
+const albumImages = new Map<number, Promise<HTMLImageElement>>();
+function loadAlbumImage(index: number) {
+  const cached = albumImages.get(index);
+  if (cached) return cached;
+  const ready = (async () => {
+    const page = albumPages[index];
+    const image = albumFrame?.cloneNode(false) as HTMLImageElement | undefined;
+    if (!page || !image) throw new Error("Album image unavailable");
+    image.loading = "eager";
+    image.alt = page.alt;
+    image.src = page.image;
+    // Swap the decoded element itself, so metadata never precedes its pixels.
+    await image.decode();
+    return image;
+  })();
+  albumImages.set(index, ready);
+  void ready.catch(() => {
+    if (albumImages.get(index) === ready) albumImages.delete(index);
+  });
+  return ready;
+}
+function warmAlbumNeighbors(index: number) {
+  const previous = (index - 1 + albumPages.length) % albumPages.length;
+  const next = (index + 1) % albumPages.length;
+  for (const cached of albumImages.keys()) {
+    if (![index, previous, next].includes(cached)) albumImages.delete(cached);
   }
-  if (!page || !image || !count || !caption) return;
-  image.src = page.image;
-  image.alt = page.alt;
-  caption.textContent = page.title;
-  if (photoPicker?.open && thumbnails) {
-    Array.from(thumbnails.children).forEach((button, index) => {
-      button.setAttribute("aria-current", String(index === albumPage));
+  for (const neighbor of [previous, next]) {
+    void loadAlbumImage(neighbor).catch(() => {
+      // A failed speculative load is retried when the photo is requested.
     });
   }
-  count.textContent = `${albumPage + 1} of ${albumPages.length}`;
 }
+const albumNavigation = createAlbumNavigation({
+  length: albumPages.length,
+  load: loadAlbumImage,
+  pending() {
+    albumFigure?.setAttribute("aria-busy", "true");
+    albumStatus.textContent = "Loading photo…";
+    albumStatus.hidden = false;
+    if (document.activeElement === retryPhoto)
+      document
+        .querySelector<HTMLButtonElement>("#next-page")
+        ?.focus({ preventScroll: true });
+    retryPhoto.hidden = true;
+  },
+  show(index, image) {
+    const page = albumPages[index];
+    if (!page || !albumFrame || !albumCount || !albumCaption) return;
+    if (image !== albumFrame) albumFrame.replaceWith(image);
+    albumFrame = image;
+    albumPage = index;
+    albumCaption.textContent = page.title;
+    if (albumDate) albumDate.textContent = page.date;
+    albumCount.textContent = `${index + 1} of ${albumPages.length}`;
+    Array.from(thumbnails?.children ?? []).forEach((button, position) => {
+      button.setAttribute("aria-current", String(position === index));
+    });
+    albumFigure?.setAttribute("aria-busy", "false");
+    albumStatus.hidden = true;
+    retryPhoto.hidden = true;
+    warmAlbumNeighbors(index);
+  },
+  failed(index) {
+    failedPage = index;
+    albumFigure?.setAttribute("aria-busy", "false");
+    albumStatus.textContent = "That photo couldn’t be loaded.";
+    albumStatus.hidden = false;
+    retryPhoto.hidden = false;
+  },
+});
+function turnPage(direction: number) {
+  void albumNavigation.turn(direction);
+}
+retryPhoto.addEventListener("click", () => {
+  void albumNavigation.select(failedPage);
+});
 document
   .querySelector("#next-page")
   ?.addEventListener("click", () => turnPage(1));
@@ -246,20 +318,22 @@ document
   .querySelector("#previous-page")
   ?.addEventListener("click", () => turnPage(-1));
 
-const albumFrame = document.querySelector<HTMLImageElement>("#album-image");
 let touchOrigin: { x: number; y: number } | undefined;
-albumFrame?.addEventListener(
+albumFigure?.addEventListener(
   "touchstart",
   (event) => {
-    const point = event.touches.length === 1 ? event.touches.item(0) : null;
+    const onPhoto =
+      event.target instanceof Element && event.target.closest("#album-image");
+    const point =
+      onPhoto && event.touches.length === 1 ? event.touches.item(0) : null;
     touchOrigin = point ? { x: point.clientX, y: point.clientY } : undefined;
   },
   { passive: true },
 );
-albumFrame?.addEventListener("touchcancel", () => {
+albumFigure?.addEventListener("touchcancel", () => {
   touchOrigin = undefined;
 });
-albumFrame?.addEventListener(
+albumFigure?.addEventListener(
   "touchend",
   (event) => {
     const origin = touchOrigin;
@@ -288,7 +362,7 @@ photoPicker?.addEventListener("toggle", () => {
       thumb.src = page.image;
       choose.append(thumb);
       choose.addEventListener("click", () => {
-        turnPage(index - albumPage);
+        void albumNavigation.select(index);
         photoPicker.open = false;
         photoPicker.querySelector("summary")?.focus({ preventScroll: true });
         if (matchMedia("(max-width: 560px)").matches)

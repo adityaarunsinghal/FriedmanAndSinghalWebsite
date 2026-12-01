@@ -1,6 +1,6 @@
 # Friedman & Singhal
 
-An invitation to celebrate Adi and Johanne’s marriage, with an animated envelope, butterfly surprises, a private tour of Mabee Farm’s historic Dutch homes, travel and hotel details, a photo album, and editable household RSVPs.
+An invitation to celebrate Johanne and Adi’s marriage, with an animated envelope, butterfly surprises, a private tour of Mabee Farm’s historic Dutch homes, travel and hotel details, a photo album, and editable household RSVPs.
 
 ## Run locally with Bun
 
