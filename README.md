@@ -1,6 +1,6 @@
 # Friedman & Singhal
 
-A local wedding invitation with an animated envelope, butterfly surprises, a private tour of Mabee Farm’s historic Dutch homes, travel and hotel details, a photo album, and editable household RSVPs.
+An invitation to celebrate Adi and Johanne’s marriage, with an animated envelope, butterfly surprises, a private tour of Mabee Farm’s historic Dutch homes, travel and hotel details, a photo album, and editable household RSVPs.
 
 ## Run locally with Bun
 
@@ -20,7 +20,7 @@ Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run
 
 `bun run family-review` produces `family-review/Friedman and Singhal - Family Review.html`. Send that file for review. Open it in a browser to see the invitation, album and yellow annotations. It embeds the images, fonts and calendar. Google Maps and the farm-history link open their respective external sites when selected. The offline RSVP shows the fields for review and does not start a collection session or send a response.
 
-Print the invitation from the browser, or save it as a PDF, for relatives whose mail app previews an HTML attachment without running its interactions. The print layout uses the wedding details, hotel information and guest questions from the same site.
+Print the invitation from the browser, or save it as a PDF, for relatives whose mail app previews an HTML attachment without running its interactions. The print layout uses the celebration details, hotel information and guest questions from the same site.
 
 ## Website link preview
 

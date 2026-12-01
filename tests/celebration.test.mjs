@@ -19,7 +19,7 @@ for (const [description, timestamp, isAnniversary] of cases) {
       getCelebrationMessage(new Date(timestamp)),
       isAnniversary
         ? "Happy Anniversary!!!"
-        : "Wedding details will be here soon!",
+        : "Celebration details will be here soon!",
     );
   });
 }

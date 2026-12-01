@@ -288,6 +288,11 @@ img {
   color: var(--olive);
   margin-right: 0.015em;
 }
+.couple-first-names {
+  margin: 0 0 16px;
+  color: var(--olive);
+  font: 400 clamp(23px, 2.4vw, 30px) / 1.2 var(--serif);
+}
 .hero-facts {
   display: flex;
   align-items: center;

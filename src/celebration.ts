@@ -12,5 +12,5 @@ export function getCelebrationMessage(now: Date = new Date()): string {
 
   return day === "2026-11-01"
     ? "Happy Anniversary!!!"
-    : "Wedding details will be here soon!";
+    : "Celebration details will be here soon!";
 }
