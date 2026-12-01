@@ -46,6 +46,8 @@ The guest-facing copy uses yellow on the details awaiting family decisions. Hamp
 
 The deployment album contains 30 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
 
+The canonical guest-planning workbook is the Excel file in Google Drive. Its private link and current editing instructions are in `.local/wedding-workbook/README.md`. Use that handoff for future guest, contact, and room-planning updates. Local Excel copies and generation scripts are historical material; do not treat the former Downloads workbook as current or regenerate over the Drive workbook.
+
 The paper and floral composition drew on [Posy](https://www.rileygrey.com/designs/preview/70/300/80). The event and travel layout drew on [Soria](https://soria-demo.squarespace.com/) and [Rey](https://rey-demo.squarespace.com/). The [artwork credits](public/licenses/wedding-art.md) list the historical illustrations and reuse terms. The historical society documents the Dutch barn, boats on the Mohawk River, homestead date and wedding address. [Farm history](https://schenectadyhistorical.org/site/mabeefarm/) · [Wedding brochure](https://schenectadyhistorical.org/wp-content/uploads/2023/02/Weddings-at-The-Barn-at-Mabee-Farm.pdf)
 
 ## RSVP storage and email
