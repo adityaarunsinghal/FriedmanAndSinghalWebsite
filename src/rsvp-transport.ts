@@ -77,6 +77,10 @@ export function hostedRsvp(url: string, lifetime: AbortSignal) {
     endpoint.searchParams.set("origin", window.location.origin);
     endpoint.searchParams.set("channel", channel);
     frame = document.createElement("iframe");
+    // Keep Google's public endpoint independent of the guest's signed-in
+    // accounts. Multi-account Chrome otherwise redirects to a broken /u/N URL.
+    // This applies only to the embedded service, not the guest's Google tabs.
+    frame.setAttribute("credentialless", "");
     frame.hidden = true;
     frame.setAttribute("aria-hidden", "true");
     frame.tabIndex = -1;
