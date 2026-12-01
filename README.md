@@ -22,6 +22,12 @@ Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run
 
 Print the invitation from the browser, or save it as a PDF, for relatives whose mail app previews an HTML attachment without running its interactions. The print layout uses the wedding details, hotel information and guest questions from the same site.
 
+## Website link preview
+
+Sharing `https://friedmanandsinghal.com/` lets supporting messaging and social apps display the floral invitation banner in `public/wedding-preview-v1.png`. The Open Graph and large-image card metadata are in the initial `index.html`, so preview crawlers do not need JavaScript. The 1200 × 630 image is public and includes only the names, date, venue, and approved artwork.
+
+Edit `scripts/social-preview.html` and run `bun run share-image` to regenerate it using installed Chrome. The renderer waits for the bundled fonts and images. When replacing an image already shared, use a new filename and update the metadata to avoid stale image caches. Messaging services control preview cropping, display, and cache refresh; an existing message may retain its old preview.
+
 ## Current guest information
 
 Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. Guests should arrive by 4:00 p.m. The calendar contains one arrival event. The farm is offering an optional private tour of the historic Dutch homes. A shuttle will take guests from the hotel to the venue.

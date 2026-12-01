@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "family-review": "bun run build && bun scripts/family-review.mjs",
+    "share-image": "bun scripts/render-social-preview.mjs",
     "build:pages": "tsc --noEmit && vite build --mode pages"
   },
   "dependencies": {

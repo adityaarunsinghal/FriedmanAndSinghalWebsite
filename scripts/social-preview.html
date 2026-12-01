@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Wedding link preview artwork</title>
+    <style>
+    @font-face {
+      font-family: Cormorant;
+      src: url("../public/fonts/cormorant-medium.woff2") format("woff2");
+      font-weight: 500;
+    }
+    @font-face {
+      font-family: Cormorant;
+      src: url("../public/fonts/cormorant-italic.woff2") format("woff2");
+      font-style: italic;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      width: 1200px;
+      height: 630px;
+      overflow: hidden;
+      background: #f8f5ed;
+    }
+    main {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      isolation: isolate;
+      color: #542733;
+      background: radial-gradient(ellipse at 50% 45%, #fffdf7, #f4efdf);
+    }
+    main::before,
+    main::after {
+      content: "";
+      position: absolute;
+      inset: 22px;
+      border: 1px solid #bba576;
+      z-index: -1;
+    }
+    main::after {
+      inset: 29px;
+      border-color: #d7cbb0;
+    }
+    .flowers {
+      position: absolute;
+      width: 335px;
+      z-index: -1;
+    }
+    .flowers-left {
+      left: -60px;
+      bottom: -105px;
+      transform: rotate(16deg);
+    }
+    .flowers-right {
+      right: -64px;
+      top: -105px;
+      transform: rotate(195deg);
+    }
+    .butterfly {
+      position: absolute;
+      width: 105px;
+      left: 138px;
+      top: 110px;
+      transform: rotate(-23deg);
+    }
+    .butterfly-small {
+      width: 74px;
+      left: auto;
+      top: auto;
+      right: 168px;
+      bottom: 105px;
+      transform: rotate(16deg);
+    }
+    .invitation {
+      position: absolute;
+      inset: 94px 200px 78px;
+      text-align: center;
+    }
+    .eyebrow {
+      margin: 0 0 24px;
+      font:
+        16px Arial,
+        sans-serif;
+      letter-spacing: 5px;
+      color: #69704c;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font:
+        500 108px / 0.94 Cormorant,
+        Georgia,
+        serif;
+      letter-spacing: -3px;
+    }
+    h1 span {
+      display: block;
+    }
+    h1 i {
+      font-weight: 400;
+    }
+    .ornament {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin: 29px auto 26px;
+      color: #b19660;
+    }
+    .ornament::before,
+    .ornament::after {
+      content: "";
+      width: 56px;
+      height: 1px;
+      background: #c5b181;
+    }
+    .date {
+      margin: 0;
+      font:
+        500 31px Cormorant,
+        Georgia,
+        serif;
+    }
+    .venue {
+      margin: 13px 0 0;
+      font:
+        15px Arial,
+        sans-serif;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #69704c;
+    }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img
+        class="flowers flowers-left"
+        src="../public/art/botanical.webp"
+        alt=""
+      >
+      <img
+        class="flowers flowers-right"
+        src="../public/art/botanical.webp"
+        alt=""
+      >
+      <img class="butterfly" src="../public/art/butterfly.webp" alt="">
+      <img
+        class="butterfly butterfly-small"
+        src="../public/art/butterfly.webp"
+        alt=""
+      >
+      <div class="invitation">
+        <p class="eyebrow">You’re invited</p>
+        <h1>
+          Friedman<span><i>&amp;</i> Singhal</span>
+        </h1>
+        <div class="ornament" aria-hidden="true">✦</div>
+        <p class="date">September 4, 2027</p>
+        <p class="venue">Mabee Farm · New York</p>
+      </div>
+    </main>
+    <script>
+    Promise.all([
+      document.fonts.ready,
+      ...Array.from(document.images, (image) => image.decode()),
+    ]).then(() => {
+      document.documentElement.dataset.ready = "true";
+    });
+    </script>
+  </body>
+</html>
