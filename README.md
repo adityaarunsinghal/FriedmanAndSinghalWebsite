@@ -32,6 +32,8 @@ Edit `scripts/social-preview.html` and run `bun run share-image` to regenerate i
 
 Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. Guests should arrive by 4:00 p.m. The calendar contains one arrival event. The farm is offering an optional private tour of the historic Dutch homes. A shuttle will take guests from the hotel to the venue.
 
+The celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same 4:00 p.m. New York arrival reminder, without an assumed celebration end time. When changing event details, update both the Google link in `index.html` and `public/wedding-weekend.ics`; the calendar tests check that they agree.
+
 The guest-facing copy uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open.
 
 | Material                                                | Source                                           |

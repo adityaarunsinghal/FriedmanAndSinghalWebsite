@@ -758,6 +758,22 @@ h2 {
   width: 15px;
   height: 15px;
 }
+.calendar-options {
+  margin-top: 24px;
+}
+.calendar-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+}
+.calendar-links .text-link {
+  min-height: 44px;
+  max-width: 100%;
+}
+.calendar-links .icon {
+  flex-shrink: 0;
+}
 .story-panel {
   display: flex;
   gap: 32px;
@@ -1610,7 +1626,7 @@ mark em {
   .reply-section,
   .guide .section-heading,
   .guide-card,
-  .guide .text-link[download],
+  .calendar-options,
   .venue-discovery,
   .invite-open,
   #story-panel,

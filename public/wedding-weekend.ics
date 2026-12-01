@@ -4,11 +4,13 @@ PRODID:-//Friedman and Singhal//Marriage Celebration//EN
 CALSCALE:GREGORIAN
 BEGIN:VEVENT
 UID:preview-wedding-202709@friedmanandsinghal.com
-DTSTAMP:20261201T222725Z
-SEQUENCE:5
+DTSTAMP:20261201T235508Z
+SEQUENCE:6
 DTSTART:20270904T200000Z
 SUMMARY:Arrive at Mabee Farm for Johanne and Adi's marriage celebration
-LOCATION:Mabee Farm Historic Site\, 1100 Main Street\,
-DESCRIPTION:Please arrive by 4:00 p.m. New York time.
+LOCATION:Mabee Farm Historic Site\, 1100 Main Street\, Rotterdam Junction\,
+  NY 12150
+DESCRIPTION:Please arrive by 4:00 p.m. New York time.\n\n
+ Celebration details: https://friedmanandsinghal.com/#weekend
 END:VEVENT
 END:VCALENDAR
