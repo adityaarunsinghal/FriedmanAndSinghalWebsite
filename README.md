@@ -46,7 +46,7 @@ The guest-facing copy uses yellow on the details awaiting family decisions. Hamp
 | Household replies and optional contact fields           | `src/rsvp.ts`, `src/rsvp.css`, `server/rsvp.mjs` |
 | Portable copy generator                                 | `scripts/family-review.mjs`                      |
 
-The deployment album contains 30 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
+The deployment album contains 29 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The final three photographs are by the Mohawk River, ending with the couple’s portrait. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
 
 The canonical guest-planning workbook is the Excel file in Google Drive. Its private link and current editing instructions are in `.local/wedding-workbook/README.md`. Use that handoff for future guest, contact, and room-planning updates. Local Excel copies and generation scripts are historical material; do not treat the former Downloads workbook as current or regenerate over the Drive workbook.
 

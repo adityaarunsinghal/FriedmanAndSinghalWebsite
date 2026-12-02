@@ -65,22 +65,10 @@ export const albumPages: AlbumPage[] = [
     alt: "Adi holds the camera out for a selfie with Ingrid and her parents in their living room.",
   },
   {
-    image: "/album/six-flags.webp",
-    date: "June 13, 2021",
-    title: "A road trip to Six Flags with friends.",
-    alt: "Johanne and Adi smile cheek to cheek beside the open car door.",
-  },
-  {
     image: "/album/us-open.webp",
     date: "September 1, 2021",
     title: "Our seats at the US Open came with a pretty good view.",
     alt: "Adi kisses Ingrid on the cheek high in the stands above a blue tennis court.",
-  },
-  {
-    image: "/album/first-diwali.webp",
-    date: "September 15, 2021",
-    title: "Ingrid’s first Diwali, with Adi and friends.",
-    alt: "Friends in colorful outfits turn to each other and laugh, with Johanne and Adi in the middle.",
   },
   {
     image: "/album/meeting-the-singhals.webp",
@@ -92,8 +80,8 @@ export const albumPages: AlbumPage[] = [
     image: "/album/grandmas-hug.webp",
     date: "January 11, 2022",
     title:
-      "Ingrid tries on a new outfit in Pune and gets a hug from Adi’s grandma.",
-    alt: "Adi’s cousin smiles in the foreground while Ingrid and Adi’s grandma hug behind her.",
+      "Ingrid tries a new outfit in Pune and gets a hug from Adi’s grandma. Selfie taken by Adi’s cousin Richa.",
+    alt: "Adi’s cousin Richa smiles in the foreground while Ingrid and Adi’s grandma hug behind her.",
   },
   {
     image: "/album/matching-in-pune.webp",
@@ -153,7 +141,7 @@ export const albumPages: AlbumPage[] = [
   {
     image: "/album/florida.webp",
     date: "March 24, 2025",
-    title: "Grandma Edie and Marty",
+    title: "In Florida visiting Grandma Edie and Marty.",
     alt: "Adi takes a selfie with Ingrid and her family seated on a boat deck overlooking the water.",
   },
   {
@@ -171,9 +159,8 @@ export const albumPages: AlbumPage[] = [
   {
     image: "/album/proposal.webp",
     date: "September 14, 2025",
-    title:
-      "In San Francisco, Adi got down on one knee with a bottle of “poison.” It was a nod to the time Ingrid’s dad mixed up “marry me” and “poison me” in Danish.",
-    alt: "Adi kneels and offers a small bottle to Ingrid, who bends over laughing beside the foggy coast.",
+    title: "In San Francisco, Adi got down on one knee and proposed.",
+    alt: "Adi kneels in front of Ingrid, who leans forward laughing beside the foggy coast.",
   },
   {
     image: "/album/yes.webp",
@@ -184,7 +171,8 @@ export const albumPages: AlbumPage[] = [
   {
     image: "/album/first-engaged-selfie.webp",
     date: "September 14, 2025",
-    title: "Our first selfie as an engaged couple.",
+    title:
+      "Our first selfie as an engaged couple. You know how much we like selfies 😉",
     alt: "Ingrid holds her ring up to the camera while she and Adi grin from their seats in the car.",
   },
   {
@@ -208,10 +196,10 @@ export const albumPages: AlbumPage[] = [
     alt: "Ingrid stretches one arm out over a waterfront railing and leans back to kiss Adi.",
   },
   {
-    image: "/album/riverside-portrait.webp",
-    date: "November 1, 2025",
-    title: "Just the two of us by the river.",
-    alt: "Johanne and Adi smile shoulder to shoulder in the sunshine with bright autumn leaves behind them.",
+    image: "/album/thanksgiving.webp",
+    date: "November 28, 2025",
+    title: "Saying goodbye to Ingrid’s family after Thanksgiving in Plainview.",
+    alt: "Johanne and Adi lean into the foreground of a selfie as the family gathers behind them and waves.",
   },
   {
     image: "/album/riverside-family.webp",
@@ -220,9 +208,15 @@ export const albumPages: AlbumPage[] = [
     alt: "Johanne and Adi stand between her parents, with the river and gold-colored trees in the background.",
   },
   {
-    image: "/album/thanksgiving.webp",
-    date: "November 28, 2025",
-    title: "Saying goodbye to Ingrid’s family after Thanksgiving in Plainview.",
-    alt: "Johanne and Adi lean into the foreground of a selfie as the family gathers behind them and waves.",
+    image: "/album/riverside-anshul.webp",
+    date: "November 1, 2025",
+    title: "With Adi’s brother Anshul.",
+    alt: "Johanne and Adi stand with Adi’s brother Anshul by the Mohawk River.",
+  },
+  {
+    image: "/album/riverside-portrait.webp",
+    date: "November 1, 2025",
+    title: "Just the two of us by the Mohawk River.",
+    alt: "Johanne and Adi smile shoulder to shoulder in the sunshine with bright autumn leaves behind them.",
   },
 ];
