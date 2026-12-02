@@ -312,6 +312,10 @@ html:has(.rsvp-dialog[open]) {
   margin: 1.25rem 0 0.5rem;
 }
 
+.rsvp-calendar-slot .calendar-options {
+  margin-top: 1.25rem;
+}
+
 .rsvp-contact-summary dl {
   margin: 0;
 }

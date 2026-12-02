@@ -476,7 +476,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
         meal: "vegan",
         dietaryNotes: "Previously saved notes",
       },
-      { name: "Unsure guest", attendance: "unsure", hotelNeeded: "unsure" },
+      { name: "Unsure guest", attendance: "unsure", hotelNeeded: "yes" },
       { name: "Unavailable guest", attendance: "declining", hotelNeeded: "no" },
     ],
   };
@@ -503,7 +503,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(earlyRow[5], "");
   assert.equal(earlyRow[16], "details");
   assert.equal(earlyRow[17], "'Unsure guest");
-  assert.equal(earlyRow[18], "'<Early guest> — Yes");
+  assert.equal(earlyRow[18], "'<Early guest> — Yes\nUnsure guest — Yes");
   assert.equal(
     earlyRow[19],
     "'<Early guest> — Likely to attend\nUnsure guest — Not sure yet\nUnavailable guest — Not expecting to attend",
@@ -514,6 +514,15 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.ok(mails.at(-1).body.includes("not a formal RSVP"));
   assert.ok(mails.at(-1).body.includes("Not sure yet"));
   assert.ok(mails.at(-1).body.includes("Hotel preference: Yes"));
+  assert.ok(
+    mails
+      .at(-1)
+      .body.includes("Unsure guest · Not sure yet\nHotel preference: Yes"),
+  );
+  assert.ok(mails.at(-1).htmlBody.includes("Hotel preference: Yes"));
+  assert.ok(mails.at(-2).body.includes("Unsure guest — Yes"));
+  assert.ok(!mails.at(-2).body.includes("Unavailable guest — No\n"));
+  assert.ok(!mails.at(-1).body.includes("Hotel preference: No"));
   assert.ok(!mails.at(-1).body.includes("Previously saved notes"));
   assert.ok(mails.at(-1).htmlBody.includes("&lt;Early guest&gt;"));
   assert.equal(srv.saveReply(detailsRequest).etag, early.etag);
@@ -543,7 +552,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(earlyEdit.reply.guests[0].meal, "vegan");
   assert.deepEqual(
     Array.from(earlyEdit.reply.guests, (guest) => guest.hotelNeeded),
-    ["yes", "unsure", "no"],
+    ["yes", "yes", "no"],
   );
   assert.equal(rows.at(-1)[18], "");
   assert.ok(!mails.at(-1).body.includes("Hotel preference:"));
@@ -599,7 +608,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(cachedReply.reply.stage, "details");
   assert.deepEqual(
     Array.from(cachedReply.reply.guests, (guest) => guest.hotelNeeded),
-    ["no", "unsure", "yes"],
+    ["no", "yes", "yes"],
   );
   assert.equal(rows.at(-1)[16], "details");
   assert.equal(mails.at(-1).subject, "Updated wedding guest details");
@@ -751,4 +760,35 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   }
   assert.equal(JSON.stringify(rows), beforeViewHistory);
   assert.deepEqual([...properties], beforeViewProperties);
+
+  // Older saved "unsure" hotel answers remain valid, readable, and preserved
+  // by a current client that omits the field; only new UI choices are binary.
+  const legacyHotelToken = "ef".repeat(32);
+  const legacyHotel = srv.saveReply({
+    token: legacyHotelToken,
+    requestId: "ee".repeat(16),
+    etag: srv.readReply({ token: legacyHotelToken }).etag,
+    reply: {
+      stage: "details",
+      guests: [
+        {
+          name: "Legacy hotel guest",
+          attendance: "unsure",
+          hotelNeeded: "unsure",
+        },
+      ],
+    },
+  });
+  assert.equal(legacyHotel.status, 200);
+  assert.equal(rows.at(-1)[18], "'Legacy hotel guest — Not sure yet");
+  assert.ok(mails.at(-2).body.includes("Legacy hotel guest — Not sure yet"));
+  assert.ok(mails.at(-1).body.includes("Hotel preference: Not sure yet"));
+  const retainedHotel = srv.saveReply({
+    token: legacyHotelToken,
+    requestId: "ef".repeat(16),
+    etag: legacyHotel.etag,
+    reply: { guests: [{ name: "Legacy hotel guest", attendance: "unsure" }] },
+  });
+  assert.equal(retainedHotel.status, 200);
+  assert.equal(retainedHotel.reply.guests[0].hotelNeeded, "unsure");
 });

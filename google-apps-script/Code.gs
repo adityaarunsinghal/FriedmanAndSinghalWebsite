@@ -356,7 +356,10 @@ function literalCell_(value) {
 function hotelPreferences_(guests) {
   const labels = { yes: "Yes", no: "No", unsure: "Not sure yet" };
   return guests
-    .filter((guest) => guest.attendance === "attending" && guest.hotelNeeded)
+    .filter(
+      (guest) =>
+        ["attending", "unsure"].includes(guest.attendance) && guest.hotelNeeded,
+    )
     .map((guest) => `${guest.name} — ${labels[guest.hotelNeeded]}`)
     .join("\n");
 }
@@ -536,7 +539,7 @@ function sendGuestSummary_(sheet, row) {
   const choices = (guest) => availabilityLabel_(guest, details);
   const extraLines = (guest) =>
     [
-      guest.attendance === "attending" && guest.hotelNeeded
+      ["attending", "unsure"].includes(guest.attendance) && guest.hotelNeeded
         ? `Hotel preference: ${{ yes: "Yes", no: "No", unsure: "Not sure yet" }[guest.hotelNeeded]}`
         : "",
       !details && guest.dietaryNotes

@@ -138,21 +138,9 @@
       </nav>
     </header>
     <main id="main">
-      <section
-        class="hero"
-        id="invitation"
-        aria-labelledby="couple-names"
-        data-public-labelledby="public-invitation-title"
-      >
+      <section class="hero" id="invitation" aria-labelledby="couple-names">
         <div class="hero-inner layout-width">
-          <h1
-            class="visually-hidden"
-            id="public-invitation-title"
-            data-public-only
-          >
-            Johanne and Adi’s marriage celebration
-          </h1>
-          <div class="hero-copy" data-planning-only>
+          <div class="hero-copy">
             <p class="eyebrow hero-eyebrow">
               <span></span>Celebrating our marriage
             </p>
@@ -167,9 +155,19 @@
               class="primary-button invite-open"
               type="button"
               data-open-invitation
+              data-planning-only
             >
               <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg
               >Open invitation
+            </button>
+            <button
+              class="primary-button invite-open"
+              type="button"
+              data-open-invitation
+              data-public-only
+              aria-label="Click me to open the invitation"
+            >
+              Click me
             </button>
           </div>
           <div class="still-life">
@@ -227,15 +225,6 @@
               >With love, F &amp; S</span
             >
           </div>
-          <button
-            class="primary-button invite-open"
-            type="button"
-            data-open-invitation
-            data-public-only
-            aria-label="Click me to open the invitation"
-          >
-            Click me
-          </button>
         </div>
         <div
           class="hero-rule layout-width"
@@ -340,33 +329,45 @@
             </div>
             <section
               class="calendar-options"
-              aria-labelledby="calendar-heading"
+              aria-label="Calendar options"
               data-planning-only
             >
-              <h4 id="calendar-heading">Add to your calendar</h4>
-              <div class="calendar-links">
-                <a
-                  id="google-calendar-link"
-                  class="text-link"
-                  href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Arrive+at+Mabee+Farm+for+Johanne+and+Adi%27s+marriage+celebration&amp;dates=20270904T200000Z%2F20270904T200000Z&amp;ctz=America%2FNew_York&amp;location=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150&amp;details=Please+arrive+by+4%3A00+p.m.+New+York+time.%0A%0ACelebration+details%3A+https%3A%2F%2Ffriedmanandsinghal.com%2F%23weekend"
-                  target="_blank"
-                  rel="noopener"
-                  >Google Calendar
-                  <svg aria-hidden="true" class="icon">
-                    <use href="#i-arrow" />
-                  </svg></a
-                >
-                <a
-                  id="calendar-download-link"
-                  class="text-link"
-                  href="/private/wedding-weekend.ics"
-                  download="johanne-adi-marriage-celebration.ics"
-                  >Apple / other calendar
-                  <svg aria-hidden="true" class="icon">
-                    <use href="#i-down" />
-                  </svg></a
-                >
-              </div>
+              <details class="calendar-menu">
+                <summary>
+                  Add to calendar
+                  <svg
+                    class="calendar-chevron"
+                    viewBox="0 0 12 8"
+                    aria-hidden="true"
+                  >
+                    <path d="m1 1 5 5 5-5" />
+                  </svg>
+                </summary>
+                <div class="calendar-links">
+                  <a
+                    id="google-calendar-link"
+                    class="calendar-link"
+                    href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Johanne+and+Adi%27s+marriage+celebration+weekend&amp;dates=20270903T160000Z%2F20270905T160000Z&amp;ctz=America%2FNew_York&amp;location=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150&amp;details=Join+us+to+celebrate+our+marriage+in+New+York.%0A%0ACelebration+details%3A+https%3A%2F%2Ffriedmanandsinghal.com%2F"
+                    target="_blank"
+                    rel="noopener"
+                    ><img
+                      src="/icons/googlecalendar.svg"
+                      width="18"
+                      height="18"
+                      alt=""
+                    >
+                    Google Calendar</a
+                  >
+                  <a
+                    id="calendar-download-link"
+                    class="calendar-link"
+                    href="/private/wedding-weekend.ics"
+                    download="johanne-adi-marriage-celebration.ics"
+                    ><img src="/icons/apple.svg" width="18" height="18" alt="">
+                    Apple Calendar</a
+                  >
+                </div>
+              </details>
             </section>
           </div>
           <button
@@ -626,6 +627,42 @@
       ><span>September 4, 2027 · Mohawk Valley</span
       ><a href="#top" class="back-top">Back to top ↑</a>
     </footer>
+    <template id="response-calendar-options" data-public-only>
+      <section class="calendar-options" aria-label="Calendar options">
+        <details class="calendar-menu">
+          <summary>
+            Add to calendar
+            <svg class="calendar-chevron" viewBox="0 0 12 8" aria-hidden="true">
+              <path d="m1 1 5 5 5-5" />
+            </svg>
+          </summary>
+          <div class="calendar-links">
+            <a
+              class="calendar-link"
+              data-calendar-provider="google"
+              href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Johanne+and+Adi%27s+marriage+celebration+weekend&amp;dates=20270903T160000Z%2F20270905T160000Z&amp;ctz=America%2FNew_York&amp;location=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150&amp;details=Join+us+to+celebrate+our+marriage+in+New+York.%0A%0ACelebration+details%3A+https%3A%2F%2Ffriedmanandsinghal.com%2F"
+              target="_blank"
+              rel="noopener"
+              ><img
+                src="/icons/googlecalendar.svg"
+                width="18"
+                height="18"
+                alt=""
+              >
+              Google Calendar</a
+            >
+            <a
+              class="calendar-link"
+              data-calendar-provider="apple"
+              href="/private/wedding-weekend.ics"
+              download="johanne-adi-marriage-celebration.ics"
+              ><img src="/icons/apple.svg" width="18" height="18" alt="">
+              Apple Calendar</a
+            >
+          </div>
+        </details>
+      </section>
+    </template>
     <dialog
       class="invitation-dialog"
       id="invitation-dialog"

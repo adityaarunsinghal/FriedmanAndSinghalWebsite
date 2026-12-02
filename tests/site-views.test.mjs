@@ -167,8 +167,13 @@ test("the real site keeps the minimal public page separate from the full private
       publicNodes.find((node) => attr(node, "id") === "invitation"),
       "aria-labelledby",
     ),
-    "public-invitation-title",
+    "couple-names",
   );
+  assert.ok(publicNodes.some((node) => attr(node, "class") === "hero-copy"));
+  assert.match(publicHtml, /Celebrating our marriage/);
+  assert.match(publicHtml, /Johanne &amp; Adi/);
+  assert.match(publicHtml, /September 4, 2027/);
+  assert.match(publicHtml, /Mabee Farm, New York/);
   assert.match(publicHtml, /Click me/);
   assert.doesNotMatch(publicHtml, /Open invitation|Open in Google Maps/);
   assert.equal(

@@ -181,8 +181,7 @@ function guestFields(
       <legend>Would you need a hotel room?</legend>
       <p id="hotel-help-${id}">This helps us plan our room block.</p>
       <div class="rsvp-choices">
-        <label><input type="radio" name="hotel-${id}" value="yes" required /> Yes</label>
-        <label><input type="radio" name="hotel-${id}" value="unsure" required /> Not sure yet</label>
+        <label><input type="radio" name="hotel-${id}" value="yes" required /> ${detailsMode ? "Yes, if we can make it" : "Yes"}</label>
         <label><input type="radio" name="hotel-${id}" value="no" required /> No</label>
       </div>
     </fieldset>
@@ -201,7 +200,6 @@ function guestFields(
     '[value="attending"]',
   );
   const notes = element<HTMLTextAreaElement>(food, "textarea");
-  let hasHotelPreference = guest?.hotelNeeded !== undefined;
 
   if (guest) {
     name.value = guest.name;
@@ -213,16 +211,17 @@ function guestFields(
       savedAttendance.checked = true;
     notes.value = guest.dietaryNotes;
   }
-  element<HTMLInputElement>(
-    hotel,
-    `[value="${guest?.hotelNeeded ?? "unsure"}"]`,
-  ).checked = true;
+  if (guest?.hotelNeeded && guest.hotelNeeded !== "unsure") {
+    element<HTMLInputElement>(hotel, `[value="${guest.hotelNeeded}"]`).checked =
+      true;
+  }
   function syncAttendance() {
     food.hidden = detailsMode || !attending.checked;
     food.disabled = food.hidden;
-    hotel.hidden = !attending.checked;
+    const unsure =
+      attendance.querySelector<HTMLInputElement>('[value="unsure"]');
+    hotel.hidden = !attending.checked && !unsure?.checked;
     hotel.disabled = hotel.hidden;
-    if (attending.checked) hasHotelPreference = true;
   }
   syncAttendance();
   attendance.addEventListener("change", syncAttendance);
@@ -239,15 +238,15 @@ function guestFields(
       const selected =
         attendance.querySelector<HTMLInputElement>("input:checked");
       if (!selected) throw new Error("Attendance is required");
+      // A legacy "unsure" stays stored while hidden, but is never guessed as
+      // Yes or No. When the question is visible, a fresh answer is required.
+      const hotelNeeded =
+        hotel.querySelector<HTMLInputElement>("input:checked")?.value ??
+        guest?.hotelNeeded;
       return {
         name: name.value.trim(),
         attendance: selected.value as Attendance,
-        ...(hasHotelPreference
-          ? {
-              hotelNeeded: element<HTMLInputElement>(hotel, "input:checked")
-                .value as HotelNeeded,
-            }
-          : {}),
+        ...(hotelNeeded ? { hotelNeeded: hotelNeeded as HotelNeeded } : {}),
         ...(guest?.meal && (detailsMode || attending.checked)
           ? { meal: guest.meal }
           : {}),
@@ -306,6 +305,7 @@ export function showRsvp(opener: HTMLElement) {
           <h3>Household contact details</h3>
           <dl></dl>
         </section>
+        <div class="rsvp-calendar-slot" hidden></div>
         <div class="rsvp-finished-actions">
           <button type="button" class="rsvp-primary rsvp-done">Done</button>
           <button type="button" class="rsvp-text-action rsvp-edit">Edit response</button>
@@ -503,7 +503,7 @@ export function showRsvp(opener: HTMLElement) {
             ? "RSVP not yet confirmed"
             : "Regretfully declines";
       entry.append(name, details);
-      if (guest.attendance === "attending" && guest.hotelNeeded) {
+      if (guest.attendance !== "declining" && guest.hotelNeeded) {
         const hotel = document.createElement("span");
         hotel.textContent = `Hotel room: ${
           guest.hotelNeeded === "yes"
@@ -541,6 +541,18 @@ export function showRsvp(opener: HTMLElement) {
       list.append(term, detail);
     }
     contactSummary.hidden = !list.childElementCount;
+    const calendarSlot = element(confirmation, ".rsvp-calendar-slot");
+    calendarSlot.replaceChildren();
+    const calendarTemplate = document.querySelector<HTMLTemplateElement>(
+      "#response-calendar-options",
+    );
+    if (
+      calendarTemplate &&
+      reply.guests.some((guest) => guest.attendance === "attending")
+    ) {
+      calendarSlot.append(calendarTemplate.content.cloneNode(true));
+    }
+    calendarSlot.hidden = !calendarSlot.hasChildNodes();
     title.textContent = detailsMode
       ? "Your details are saved"
       : "Your reply is saved";

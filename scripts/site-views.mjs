@@ -58,10 +58,6 @@ export function renderSiteView(source, view) {
         setAttribute(node, "data-response-mode", privateMode);
       }
     }
-    const publicLabel = attribute(node, "data-public-labelledby");
-    if (view === "public" && publicLabel) {
-      setAttribute(node, "aria-labelledby", publicLabel);
-    }
     if (node.tagName === "head") head = node;
     if (
       node.tagName === "link" &&

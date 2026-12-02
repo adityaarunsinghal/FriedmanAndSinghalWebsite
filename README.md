@@ -18,7 +18,7 @@ Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run
 
 ## Public and planning views
 
-The main site shows only the envelope and “Click me” invitation opener, followed by the keep-in-touch section. The invitation’s Mabee Farm venue line links directly to Google Maps. The public page has no header, guide cards, gallery, FAQs, footer, or details button inside the invitation.
+The main site shows the celebration heading, names, date and venue beside the envelope and “Click me” invitation opener, followed by the keep-in-touch section. The invitation’s Mabee Farm venue line links directly to Google Maps. The public page has no header, guide cards, gallery, FAQs, footer, or details button inside the invitation.
 
 The unlisted `/private/` route keeps the full site, including its header, guide, gallery, FAQs, footer, formal RSVP form, planning notes, and yellow highlights. Its Mabee Farm venue names also link directly to Maps. It is marked `noindex, nofollow` and has no link from the public page. It is not password-protected; anyone who knows the URL can open it.
 
@@ -40,16 +40,16 @@ Edit `scripts/social-preview.html` and run `bun run share-image` to regenerate i
 
 ## Current guest information
 
-Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. The tentative 4:00 p.m. arrival time and its calendar event appear only in the planning view. The farm is offering an optional private tour of the historic Dutch homes. The planning view also retains the proposed shuttle from the hotel to the venue.
+Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. The tentative 4:00 p.m. arrival note appears only in the planning view. The shared calendar event covers Friday, September 3 at noon through Sunday, September 5 at noon, New York time. The farm is offering an optional private tour of the historic Dutch homes. The planning view also retains the proposed shuttle from the hotel to the venue.
 
-The planning celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same tentative 4:00 p.m. New York arrival reminder, without an assumed celebration end time. The public page omits both options until the arrival time is confirmed. When changing event details, update both the Google link in `index.html` and `public/private/wedding-weekend.ics`; the calendar tests check that they agree.
+The planning celebration panel has one “Add to calendar” disclosure with Apple Calendar and Google Calendar options. The public form shows the same control in its confirmation after a saved response includes at least one Yes attendance answer; unsure-only or No responses do not show it. On iOS, the `.ics` download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page. Both cover the Friday-noon to Sunday-noon celebration weekend in New York time. Keep that range in the event data, without adding a schedule explanation to the controls. When changing event details, update both Google links in `index.html` and `public/private/wedding-weekend.ics`; the calendar tests check that they agree.
 
 The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The arrival time, exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. These details, along with the full guide and gallery, remain in the planning view rather than the pared-down public page.
 
 | Material                                                | Source                                           |
 | ------------------------------------------------------- | ------------------------------------------------ |
 | Invitation, venue, shuttle, hotel, highlights, and FAQs | `index.html`                                     |
-| Tentative calendar arrival, 4:00 p.m. in New York       | `public/private/wedding-weekend.ics`             |
+| Celebration weekend calendar, Friday noon–Sunday noon   | `public/private/wedding-weekend.ics`             |
 | Invitation artwork and public sample album              | `public/art/`                                    |
 | Approved photographic album and dates                   | `public/album/`, `src/album.ts`                  |
 | Page interactions, album navigation and print styling   | `src/main.ts`, `src/styles.css`                  |
@@ -64,7 +64,7 @@ The paper and floral composition drew on [Posy](https://www.rileygrey.com/design
 
 ## Guest details now, formal RSVPs later
 
-The public page uses `data-response-mode="details"` on the `<html>` element in `index.html`. Guests share the same names, email, phone, and mailing address, plus early availability and hotel-room preferences. The availability choices are Yes, Not sure yet, and No; the hotel question appears only after Yes. These are planning estimates, not formal RSVPs. Dietary questions and the RSVP deadline are hidden, and previously saved dietary preferences are retained.
+The public page uses `data-response-mode="details"` on the `<html>` element in `index.html`. Guests share the same names, email, phone, and mailing address, plus early availability and hotel-room preferences. The availability choices are Yes, Not sure yet, and No; the hotel question appears after either Yes or Not sure yet, with only Yes and No hotel choices. These are planning estimates, not formal RSVPs. Dietary questions and the RSVP deadline are hidden, and previously saved dietary preferences are retained.
 
 The same source sets `data-private-response-mode="rsvp"` to override the planning route independently. That route retains the formal RSVP labels, attendance choices, dietary fields, and yellow deadline notes.
 

@@ -2,6 +2,37 @@ import { albumPages, createAlbumNavigation } from "./album";
 import { setupRsvp, showRsvp } from "./rsvp";
 
 setupRsvp();
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return;
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>(
+    ".calendar-menu[open]",
+  )) {
+    // Leave provider links to the browser. In Safari, closing a focused
+    // disclosure during the gesture can cancel a popup or download.
+    if (!menu.contains(event.target)) {
+      menu.open = false;
+    }
+  }
+});
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+    const menu =
+      event.target.closest<HTMLDetailsElement>(".calendar-menu[open]") ??
+      event.target
+        .closest("dialog")
+        ?.querySelector<HTMLDetailsElement>(".calendar-menu[open]");
+    if (!menu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  },
+  { capture: true },
+);
+
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const hero = document.querySelector<HTMLElement>(".hero");
 const stationery = document.querySelector<HTMLButtonElement>(".stationery");
