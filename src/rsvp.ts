@@ -643,16 +643,27 @@ export function showRsvp(opener: HTMLElement) {
         </div>
       </form>
       <div class="rsvp-confirmation" hidden>
+        <div class="rsvp-sent-header">
+          <div class="rsvp-sent-animation" aria-hidden="true">
+            <div class="rsvp-envelope">
+              <div class="rsvp-envelope-letter"></div>
+              <div class="rsvp-envelope-front"></div>
+              <div class="rsvp-envelope-flap"></div>
+              <div class="rsvp-envelope-stamp"></div>
+            </div>
+            <span class="rsvp-sent-check">✓</span>
+          </div>
+          <div class="rsvp-finished-actions">
+            <button type="button" class="rsvp-primary rsvp-done">Done</button>
+            <button type="button" class="rsvp-text-action rsvp-edit">Edit response</button>
+          </div>
+        </div>
         <ul class="rsvp-summary"></ul>
         <section class="rsvp-contact-summary" hidden>
           <h3>Household contact details</h3>
           <dl></dl>
         </section>
         <div class="rsvp-calendar-slot" hidden></div>
-        <div class="rsvp-finished-actions">
-          <button type="button" class="rsvp-primary rsvp-done">Done</button>
-          <button type="button" class="rsvp-text-action rsvp-edit">Edit response</button>
-        </div>
       </div>
     </div>`;
   const close = element<HTMLButtonElement>(dialog, ".rsvp-close");
