@@ -437,12 +437,13 @@ html:has(.rsvp-dialog[open]) {
 .rsvp-envelope-stamp {
   position: absolute;
   z-index: 4;
-  top: 0.85rem;
-  right: 0.65rem;
+  top: calc(50% + 0.25rem);
+  left: 50%;
   width: 0.75rem;
   height: 0.75rem;
-  transform: rotate(-45deg);
+  transform: translate(-50%, -50%) rotate(-45deg);
   background: var(--reply-ink);
+  animation: rsvp-envelope-seal 2.5s ease-in-out both;
 }
 
 .rsvp-envelope-stamp::before,
@@ -512,6 +513,17 @@ html:has(.rsvp-dialog[open]) {
   }
 }
 
+@keyframes rsvp-envelope-seal {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  54%,
+  100% {
+    opacity: 1;
+  }
+}
+
 @keyframes rsvp-sent-check {
   0%,
   82% {
@@ -528,6 +540,7 @@ html:has(.rsvp-dialog[open]) {
   .rsvp-envelope,
   .rsvp-envelope-letter,
   .rsvp-envelope-flap,
+  .rsvp-envelope-stamp,
   .rsvp-sent-check {
     animation: none;
   }
