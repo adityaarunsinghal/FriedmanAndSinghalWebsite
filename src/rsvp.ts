@@ -239,12 +239,28 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
   const inputs = { A: street, C: city, S: region, Z: postalCode };
   let useStructured = detailsMode;
   let loadedCountry = "";
-  for (const code of ["IN", "US", "DK"]) {
-    const option = document.createElement("option");
-    option.value = code;
-    option.textContent = addressRules[code]?.name ?? code;
-    country.append(option);
+  const primaryCountries = ["US", "IN", "DK"];
+  function countryChoices(expanded: boolean, selected = "") {
+    country.replaceChildren(new Option("Select country", ""));
+    const codes = expanded
+      ? [
+          ...primaryCountries,
+          ...Object.keys(addressRules)
+            .filter((code) => !primaryCountries.includes(code))
+            .sort((a, b) =>
+              (addressRules[a]?.name ?? a).localeCompare(
+                addressRules[b]?.name ?? b,
+              ),
+            ),
+        ]
+      : primaryCountries;
+    for (const code of codes) {
+      country.add(new Option(addressRules[code]?.name ?? code, code));
+    }
+    if (!expanded) country.add(new Option("Other", "other"));
+    country.value = selected;
   }
+  countryChoices(false);
   function syncAddress() {
     const rule = addressRules[country.value];
     country.required = useStructured;
@@ -404,6 +420,16 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
     };
   }
   country.addEventListener("change", () => {
+    if (country.value === "other") {
+      countryChoices(true);
+      country.focus();
+      // Reopen the same native control when the browser permits it.
+      try {
+        country.showPicker();
+      } catch {
+        // The focused select remains usable on browsers without showPicker.
+      }
+    }
     syncAddress();
     validatePhone();
   });
@@ -424,18 +450,10 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
       element(previous, ".rsvp-previous-value").textContent =
         contact?.mailingAddress ?? "";
       loadedCountry = contact?.address?.country ?? "";
-      // Preserve an existing address without expanding the choices for new ones.
-      country.querySelector("[data-saved-country]")?.remove();
-      if (loadedCountry && !["IN", "US", "DK"].includes(loadedCountry)) {
-        const savedOption = document.createElement("option");
-        savedOption.value = loadedCountry;
-        savedOption.textContent =
-          addressRules[loadedCountry]?.name ?? loadedCountry;
-        savedOption.hidden = true;
-        savedOption.dataset.savedCountry = "";
-        country.append(savedOption);
-      }
-      country.value = loadedCountry;
+      countryChoices(
+        Boolean(loadedCountry && !primaryCountries.includes(loadedCountry)),
+        loadedCountry,
+      );
       street.value =
         contact?.address?.street ??
         (detailsMode ? (contact?.mailingAddress ?? "") : "");
