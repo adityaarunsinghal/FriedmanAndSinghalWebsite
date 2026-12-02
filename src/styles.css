@@ -1679,6 +1679,24 @@ html[data-site-view="public"] .invite-open {
   min-height: 44px;
   padding: 10px 26px;
 }
+@media screen and (min-width: 901px) {
+  html[data-site-view="public"] #main {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-site-view="public"] .hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-site-view="public"] .hero-inner {
+    flex: 1;
+  }
+  html[data-site-view="public"] .reply-section {
+    flex-shrink: 0;
+  }
+}
 .venue-link {
   text-decoration: underline;
   text-decoration-color: #ae989b;
