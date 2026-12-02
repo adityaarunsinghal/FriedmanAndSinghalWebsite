@@ -6,7 +6,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "biome check . && tsc --noEmit",
+    "check": "biome check . && tsc --noEmit && bun scripts/generate-address-rules.mjs --check",
     "test": "bun test",
     "format": "biome check --write .",
     "build": "tsc --noEmit && vite build",
@@ -17,7 +17,8 @@
   },
   "dependencies": {
     "@fontsource/source-sans-pro": "5.3.0",
-    "canvas-confetti": "1.9.4"
+    "canvas-confetti": "1.9.4",
+    "libphonenumber-js": "1.12.40"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

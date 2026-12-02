@@ -32,6 +32,16 @@ const reply = {
     },
   ],
 };
+const detailsContact = {
+  ...reply.contact,
+  address: {
+    country: "US",
+    street: "123 Test Lane, Apt 2",
+    city: "Albany",
+    region: "NY",
+    postalCode: "12207",
+  },
+};
 
 function apiUrl(server) {
   const address = server.httpServer.address();
@@ -327,6 +337,8 @@ describe("local RSVP API through the Vite development and preview servers", () =
     let current = await load(previewUrl, session.cookie);
     const details = {
       stage: "details",
+      schemaVersion: 2,
+      contact: detailsContact,
       guests: [
         { name: "Test guest", attendance: "declining", hotelNeeded: "yes" },
         { name: "Second guest", attendance: "unsure", hotelNeeded: "no" },
@@ -336,6 +348,7 @@ describe("local RSVP API through the Vite development and preview servers", () =
     assert.equal((await save(devUrl, current, details)).status, 200);
     const saved = await load(previewUrl, session.cookie);
     assert.equal(saved.reply.stage, "details");
+    assert.equal(saved.reply.schemaVersion, 2);
     assert.equal(saved.reply.guests[0].dietaryNotes, "Test notes");
     assert.equal(saved.reply.guests[0].meal, "no-preference");
     assert.equal(saved.reply.guests[1].dietaryNotes, "");
@@ -344,7 +357,8 @@ describe("local RSVP API through the Vite development and preview servers", () =
       saved.reply.guests.map((guest) => guest.hotelNeeded),
       ["yes", "no", "unsure"],
     );
-    assert.deepEqual(saved.reply.contact, reply.contact);
+    assert.deepEqual(saved.reply.contact.address, detailsContact.address);
+    assert.equal(saved.reply.contact.email, detailsContact.email);
     assert.equal((await save(devUrl, current, details)).status, 412);
     current = saved;
     // An older form reorders the household and omits stage/hotel. Match names,
@@ -360,6 +374,7 @@ describe("local RSVP API through the Vite development and preview servers", () =
     assert.equal((await save(devUrl, current, legacy)).status, 200);
     current = await load(devUrl, session.cookie);
     assert.equal(current.reply.stage, "details");
+    assert.equal(current.reply.schemaVersion, 2);
     assert.deepEqual(
       current.reply.guests.map((guest) => guest.hotelNeeded),
       ["unsure", "no", "yes"],
@@ -374,6 +389,7 @@ describe("local RSVP API through the Vite development and preview servers", () =
     // Ambiguous duplicate names cannot inherit someone else's hotel answer.
     const duplicates = {
       stage: "details",
+      schemaVersion: 2,
       guests: [
         { name: "Test guest", attendance: "attending" },
         { name: "Test guest", attendance: "unsure" },
@@ -398,7 +414,12 @@ describe("local RSVP API through the Vite development and preview servers", () =
       hotelNeeded: "unsure",
       dietaryNotes: "",
     };
-    const details = { stage: "details", guests: [guest] };
+    const details = {
+      stage: "details",
+      schemaVersion: 2,
+      contact: detailsContact,
+      guests: [guest],
+    };
     assert.equal(
       (await save(devUrl, session, { guests: [guest] })).status,
       400,
@@ -433,6 +454,328 @@ describe("local RSVP API through the Vite development and preview servers", () =
     }
     assert.deepEqual(await load(devUrl, session.cookie), current);
     assert.equal(readHistory(root, session.cookie).length, 1);
+  });
+
+  test("requires complete public contact while accepting international phone formats", async () => {
+    const session = await load(devUrl);
+    const details = {
+      stage: "details",
+      schemaVersion: 2,
+      contact: detailsContact,
+      guests: [
+        { name: "Contact guest", attendance: "unsure", dietaryNotes: "" },
+      ],
+    };
+    for (const contact of [
+      undefined,
+      {},
+      { ...detailsContact, email: "" },
+      { ...detailsContact, email: "not-an-email" },
+      { ...detailsContact, phone: "" },
+      { ...detailsContact, phone: "12" },
+      { ...detailsContact, phone: "1234567890123456" },
+      { ...detailsContact, phone: "+44 CALL ME" },
+      { ...detailsContact, phone: "1234+56789" },
+      { ...detailsContact, phone: "020\n79460958" },
+    ]) {
+      assert.equal(
+        (await save(devUrl, session, { ...details, contact })).status,
+        400,
+      );
+    }
+    assert.equal(readHistory(root, session.cookie).length, 0);
+    let current = session;
+    for (const phone of [
+      "+44 20 7946 0958",
+      "020 7946 0958",
+      "0044 20 7946 0958",
+      "+91 98765 43210",
+      "+1 (202) 555-0134 ext. 12",
+      "8888",
+    ]) {
+      assert.equal(
+        (
+          await save(devUrl, current, {
+            ...details,
+            contact: {
+              ...detailsContact,
+              phone,
+              address:
+                phone === "8888"
+                  ? {
+                      country: "NU",
+                      street: "1 Main Road",
+                      city: "Alofi",
+                      region: "",
+                      postalCode: "",
+                    }
+                  : detailsContact.address,
+            },
+          })
+        ).status,
+        200,
+      );
+      current = await load(previewUrl, session.cookie);
+      assert.equal(current.reply.contact.phone, phone);
+      if (phone === "8888")
+        assert.equal(current.reply.contact.address.country, "NU");
+    }
+    assert.equal(
+      (await save(devUrl, current, { ...details, contact: { email: "" } }))
+        .status,
+      400,
+    );
+    assert.deepEqual(await load(devUrl, session.cookie), current);
+  });
+
+  test("validates country-specific address fields and stores the canonical address", async () => {
+    const session = await load(devUrl);
+    const details = {
+      stage: "details",
+      schemaVersion: 2,
+      contact: detailsContact,
+      guests: [
+        { name: "Address guest", attendance: "attending", dietaryNotes: "" },
+      ],
+    };
+    for (const address of [
+      undefined,
+      null,
+      [],
+      "123 Unstructured Lane",
+      { ...detailsContact.address, country: "XX" },
+      { ...detailsContact.address, street: "" },
+      { ...detailsContact.address, city: "" },
+      { ...detailsContact.address, region: "" },
+      { ...detailsContact.address, postalCode: "" },
+      { ...detailsContact.address, postalCode: "ABCDE" },
+      { ...detailsContact.address, city: "Albany\nInjected" },
+      { ...detailsContact.address, street: 123 },
+    ]) {
+      assert.equal(
+        (
+          await save(devUrl, session, {
+            ...details,
+            contact: { ...detailsContact, address },
+          })
+        ).status,
+        400,
+      );
+    }
+    let current = session;
+    const countries = [
+      detailsContact.address,
+      {
+        country: "CA",
+        street: "111 Wellington St",
+        city: "Ottawa",
+        region: "ON",
+        postalCode: "k1a 0a9",
+      },
+      {
+        country: "GB",
+        street: "10 Downing Street",
+        city: "London",
+        region: "",
+        postalCode: "SW1A 2AA",
+      },
+      {
+        country: "IN",
+        street: "1 Parliament Street",
+        city: "New Delhi",
+        region: "Delhi",
+        postalCode: "110001",
+      },
+      {
+        country: "HK",
+        street: "1 Nathan Road",
+        city: "Hong Kong",
+        region: "Kowloon",
+        postalCode: "",
+      },
+    ];
+    for (const address of countries) {
+      assert.equal(
+        (
+          await save(devUrl, current, {
+            ...details,
+            contact: {
+              ...detailsContact,
+              address,
+              mailingAddress: "UNTRUSTED ADDRESS STRING",
+            },
+          })
+        ).status,
+        200,
+      );
+      current = await load(previewUrl, session.cookie);
+      assert.equal(current.reply.contact.address.country, address.country);
+      assert.equal(
+        current.reply.contact.address.postalCode,
+        address.postalCode.toUpperCase(),
+      );
+      assert.ok(current.reply.contact.mailingAddress.includes(address.street));
+      assert.ok(!current.reply.contact.mailingAddress.includes("UNTRUSTED"));
+      if (address.country === "US")
+        assert.equal(
+          current.reply.contact.mailingAddress,
+          "123 Test Lane, Apt 2\nAlbany, NY 12207\nUnited States",
+        );
+    }
+    const preserved = current.reply.contact.address;
+    assert.equal(
+      (
+        await save(devUrl, current, {
+          guests: details.guests,
+          contact: {
+            email: "updated@example.org",
+            mailingAddress: "Old cached text",
+          },
+        })
+      ).status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.deepEqual(current.reply.contact.address, preserved);
+    assert.ok(
+      !current.reply.contact.mailingAddress.includes("Old cached text"),
+    );
+  });
+
+  test("reads incomplete old details without rewriting them, but requires completion for version 2", async () => {
+    const token = "b".repeat(64);
+    const cookie = `fas_rsvp_edit=${token}`;
+    const key = createHash("sha256").update(token).digest("hex");
+    const original = {
+      stage: "details",
+      contact: {
+        email: "",
+        phone: "",
+        mailingAddress: "Original handwritten address",
+      },
+      guests: [
+        {
+          name: "Old details guest",
+          attendance: "unsure",
+          meal: "no-preference",
+          dietaryNotes: "",
+        },
+      ],
+    };
+    await mkdir(join(root, ".local/rsvp"), { mode: 0o700 });
+    const db = new Database(join(root, ".local/rsvp/rsvp.sqlite"));
+    try {
+      db.exec(
+        "CREATE TABLE replies (edit_key TEXT PRIMARY KEY, revision INTEGER NOT NULL, reply TEXT NOT NULL) STRICT",
+      );
+      db.prepare(
+        "INSERT INTO replies (edit_key, revision, reply) VALUES (?, 3, ?)",
+      ).run(key, JSON.stringify(original));
+    } finally {
+      db.close();
+    }
+    const current = await load(previewUrl, cookie);
+    assert.deepEqual(current.reply, original);
+    assert.equal(
+      (await save(devUrl, current, { ...original, schemaVersion: 2 })).status,
+      400,
+    );
+    assert.deepEqual((await load(devUrl, cookie)).reply, original);
+    assert.equal(
+      (
+        await save(devUrl, current, {
+          ...original,
+          schemaVersion: 2,
+          contact: detailsContact,
+        })
+      ).status,
+      200,
+    );
+    const saved = await load(devUrl, cookie);
+    assert.deepEqual(saved.reply.contact.address, detailsContact.address);
+    const history = readHistory(root, cookie);
+    assert.equal(history.length, 2);
+    assert.deepEqual(history[0].reply, original);
+  });
+
+  test("gates required contact by client version while preserving cached upgrades", async () => {
+    const session = await load(devUrl);
+    const legacyDetails = {
+      stage: "details",
+      guests: [
+        { name: "Cached guest", attendance: "unsure", dietaryNotes: "" },
+      ],
+    };
+    assert.equal((await save(devUrl, session, legacyDetails)).status, 200);
+    let current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.schemaVersion, undefined);
+    assert.deepEqual(current.reply.contact, {
+      email: "",
+      phone: "",
+      mailingAddress: "",
+    });
+    for (const schemaVersion of [null, 0, 1, 3, "2"]) {
+      assert.equal(
+        (await save(devUrl, current, { ...legacyDetails, schemaVersion }))
+          .status,
+        400,
+      );
+    }
+    assert.equal(
+      (await save(devUrl, current, { ...legacyDetails, schemaVersion: 2 }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await save(devUrl, current, {
+          ...legacyDetails,
+          schemaVersion: 2,
+          contact: detailsContact,
+        })
+      ).status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.schemaVersion, 2);
+    assert.equal(
+      (
+        await save(devUrl, current, {
+          ...legacyDetails,
+          contact: { email: "" },
+        })
+      ).status,
+      400,
+    );
+    assert.equal((await save(devUrl, current, legacyDetails)).status, 200);
+    current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.schemaVersion, 2);
+    assert.deepEqual(current.reply.contact.address, detailsContact.address);
+    const privateSession = await load(devUrl);
+    assert.equal(
+      (
+        await save(devUrl, privateSession, {
+          stage: "rsvp",
+          schemaVersion: 2,
+          guests: [
+            {
+              name: "Private guest",
+              attendance: "attending",
+              dietaryNotes: "",
+            },
+          ],
+        })
+      ).status,
+      200,
+    );
+    assert.deepEqual(
+      (await load(devUrl, privateSession.cookie)).reply.contact,
+      {
+        email: "",
+        phone: "",
+        mailingAddress: "",
+      },
+    );
   });
 
   test("refuses cross-origin access and keeps private files out of both servers", async () => {

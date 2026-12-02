@@ -152,6 +152,12 @@ test("the real site keeps the minimal public page separate from the full private
   for (const tag of ["header", "footer", "nav"]) {
     assert.ok(privateNodes.some((node) => node.tagName === tag));
   }
+  assert.equal(
+    privateNodes.some((node) =>
+      attr(node, "class")?.split(/\s+/).includes("header-rsvp"),
+    ),
+    false,
+  );
   for (const id of ["guide", "story", "questions"]) {
     assert.equal(
       publicNodes.some((node) => attr(node, "id") === id),

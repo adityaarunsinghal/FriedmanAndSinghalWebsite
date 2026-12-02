@@ -242,9 +242,10 @@ function latest_(sheet, key) {
   return { revision: 0, requestId: null, reply: null };
 }
 
-function validatedContact_(value, saved) {
+function validatedContact_(value, saved, required = false) {
   const previous = saved || { email: "", phone: "", mailingAddress: "" };
-  if (value === undefined) return previous;
+  if (value === undefined && !required) return previous;
+  if (value === undefined) value = {};
   if (!value || typeof value !== "object" || Array.isArray(value))
     invalid_(400, "Check your household contact details.");
   function text(name, limit) {
@@ -254,12 +255,36 @@ function validatedContact_(value, saved) {
     return result.trim();
   }
   const email = text("email", 254);
-  if (email && !emailPattern_.test(email))
+  if ((required && !email) || (email && !emailPattern_.test(email)))
     invalid_(400, "Check your household email address.");
   const phone = text("phone", 60);
   if (phone && (!/\d/.test(phone) || /[\r\n]/.test(phone)))
     invalid_(400, "Check your household phone number.");
-  return { email, phone, mailingAddress: text("mailingAddress", 500) };
+  if (required) {
+    const mainDigits = phone
+      .split(/ *(?:ext\.?|x|#) */i)[0]
+      .replace(/^00/, "")
+      .replace(/\D/g, "");
+    if (
+      !/^\+?[0-9() .-]+(?: *(?:ext\.?|x|#) *[0-9]{1,6})?$/i.test(phone) ||
+      mainDigits.length < 3 ||
+      mainDigits.length > 15
+    )
+      invalid_(400, "Enter a complete household phone number.");
+  }
+  let mailingAddress = text("mailingAddress", 500);
+  const candidate =
+    value.address === undefined ? previous.address : value.address;
+  let address;
+  if (required || candidate !== undefined) {
+    try {
+      address = normalizeAddress_(candidate);
+      mailingAddress = formatAddress_(address);
+    } catch (error) {
+      invalid_(400, error.message);
+    }
+  }
+  return { email, phone, mailingAddress, ...(address ? { address } : {}) };
 }
 
 function validatedReply_(reply, savedReply) {
@@ -277,8 +302,18 @@ function validatedReply_(reply, savedReply) {
       : reply.stage;
   if (stage !== undefined && stage !== "details" && stage !== "rsvp")
     invalid_(400, "Choose a valid reply stage.");
+  const schemaVersion =
+    reply.schemaVersion === undefined
+      ? savedReply?.schemaVersion
+      : reply.schemaVersion;
+  if (schemaVersion !== undefined && schemaVersion !== 2)
+    invalid_(400, "Choose a valid reply schema version.");
   const details = stage === "details";
-  const contact = validatedContact_(reply.contact, savedReply?.contact);
+  const contact = validatedContact_(
+    reply.contact,
+    savedReply?.contact,
+    details && schemaVersion === 2,
+  );
   const nameKey = (guest) =>
     typeof guest?.name === "string"
       ? guest.name.trim().toLocaleLowerCase()
@@ -344,7 +379,12 @@ function validatedReply_(reply, savedReply) {
       ...(hotelNeeded === undefined ? {} : { hotelNeeded }),
     };
   });
-  return { ...(stage === undefined ? {} : { stage }), contact, guests };
+  return {
+    ...(stage === undefined ? {} : { stage }),
+    ...(schemaVersion === 2 ? { schemaVersion } : {}),
+    contact,
+    guests,
+  };
 }
 
 function literalCell_(value) {

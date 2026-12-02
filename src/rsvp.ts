@@ -1,4 +1,14 @@
 import "./rsvp.css";
+import {
+  type CountryCode,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js/max";
+import {
+  addressRules,
+  formatAddress_,
+  type MailingAddress,
+  normalizeAddress_,
+} from "./address";
 import { replyCache } from "./rsvp-cache";
 import { hostedRsvp } from "./rsvp-transport";
 
@@ -19,9 +29,15 @@ type Contact = {
   email: string;
   phone: string;
   mailingAddress: string;
+  address?: MailingAddress;
 };
 
-type Reply = { stage?: ResponseMode; guests: Guest[]; contact: Contact };
+type Reply = {
+  schemaVersion?: 2;
+  stage?: ResponseMode;
+  guests: Guest[];
+  contact: Contact;
+};
 
 function isGuest(value: unknown, stage: ResponseMode): value is Guest {
   if (!value || typeof value !== "object") return false;
@@ -45,7 +61,14 @@ function isContact(value: unknown): value is Contact {
   return (
     typeof contact.email === "string" &&
     typeof contact.phone === "string" &&
-    typeof contact.mailingAddress === "string"
+    typeof contact.mailingAddress === "string" &&
+    (contact.address === undefined ||
+      (contact.address !== null &&
+        typeof contact.address === "object" &&
+        ["country", "street", "city", "region", "postalCode"].every(
+          (key) =>
+            typeof contact.address?.[key as keyof MailingAddress] === "string",
+        )))
   );
 }
 
@@ -57,6 +80,7 @@ async function readResult(response: Response) {
     !etag ||
     (reply !== null &&
       (!Array.isArray(reply?.guests) ||
+        (reply.schemaVersion !== undefined && reply.schemaVersion !== 2) ||
         (reply.stage !== undefined &&
           reply.stage !== "details" &&
           reply.stage !== "rsvp") ||
@@ -154,6 +178,284 @@ function element<T extends HTMLElement>(parent: ParentNode, selector: string) {
   return match;
 }
 
+function contactFields(container: HTMLElement, detailsMode: boolean) {
+  container.innerHTML = `
+    <legend>Household contact details${detailsMode ? "" : " <small>(optional)</small>"}</legend>
+    <p>Share one set of contact details for your household.</p>
+    <label class="rsvp-field"><span>Email address</span>
+      <input name="email" type="email" autocomplete="section-household email" maxlength="254" ${detailsMode ? "required" : ""} />
+    </label>
+    <label class="rsvp-field"><span>Phone number</span>
+      <input name="phone" type="tel" autocomplete="section-household tel" inputmode="tel" maxlength="60" ${detailsMode ? "required" : ""} />
+    </label>
+    <label class="rsvp-field rsvp-legacy-address"><span>Mailing address</span>
+      <textarea name="mailingAddress" rows="3" autocomplete="section-household street-address" maxlength="500"></textarea>
+    </label>
+    <fieldset class="rsvp-address">
+      <legend>Mailing address</legend>
+      <div class="rsvp-previous-address" hidden>
+        <p>Previously saved address</p>
+        <p class="rsvp-previous-value"></p>
+        <p>Please check the street address below and complete the remaining fields.</p>
+      </div>
+      <label class="rsvp-field"><span>Country</span>
+        <select name="addressCountry" autocomplete="section-household country">
+          <option value="">Select country</option>
+        </select>
+      </label>
+      <label class="rsvp-field"><span>Street address</span>
+        <textarea name="addressStreet" rows="3" autocomplete="section-household street-address" maxlength="300"></textarea>
+      </label>
+      <label class="rsvp-field" data-address-field="C"><span>City</span>
+        <input name="addressCity" autocomplete="section-household address-level2" maxlength="100" />
+      </label>
+      <label class="rsvp-field" data-address-field="S"><span>State / province / region</span>
+        <input name="addressRegion" autocomplete="section-household address-level1" maxlength="100" />
+      </label>
+      <label class="rsvp-field" data-address-field="Z"><span>Postal code</span>
+        <input name="addressPostalCode" autocomplete="section-household postal-code" maxlength="32" autocapitalize="characters" />
+      </label>
+    </fieldset>`;
+  const email = element<HTMLInputElement>(container, '[name="email"]');
+  const phone = element<HTMLInputElement>(container, '[name="phone"]');
+  const legacyLabel = element(container, ".rsvp-legacy-address");
+  const legacy = element<HTMLTextAreaElement>(legacyLabel, "textarea");
+  const structured = element<HTMLFieldSetElement>(container, ".rsvp-address");
+  const previous = element(container, ".rsvp-previous-address");
+  const country = element<HTMLSelectElement>(
+    container,
+    '[name="addressCountry"]',
+  );
+  const street = element<HTMLTextAreaElement>(
+    container,
+    '[name="addressStreet"]',
+  );
+  const city = element<HTMLInputElement>(container, '[name="addressCity"]');
+  const region = element<HTMLInputElement>(container, '[name="addressRegion"]');
+  const postalCode = element<HTMLInputElement>(
+    container,
+    '[name="addressPostalCode"]',
+  );
+  const inputs = { A: street, C: city, S: region, Z: postalCode };
+  let useStructured = detailsMode;
+  let loadedCountry = "";
+  for (const [code, rule] of Object.entries(addressRules).sort((a, b) =>
+    a[1].name.localeCompare(b[1].name),
+  )) {
+    const option = document.createElement("option");
+    option.value = code;
+    option.textContent = rule.name;
+    country.append(option);
+  }
+  function syncAddress() {
+    const rule = addressRules[country.value];
+    country.required = useStructured;
+    structured.hidden = !useStructured;
+    structured.disabled = !useStructured;
+    legacyLabel.hidden = useStructured;
+    legacy.disabled = useStructured;
+    for (const [token, input] of Object.entries(inputs)) {
+      const label = input.closest<HTMLElement>("label");
+      const visible =
+        token === "A" ||
+        (detailsMode
+          ? (rule?.require ?? "").includes(token)
+          : !rule || (rule.fmt ?? "%A%n%C %S %Z").includes(`%${token}`));
+      if (label) label.hidden = !visible;
+      input.required =
+        useStructured &&
+        visible &&
+        (token === "A" || (rule?.require ?? "A").includes(token));
+      input.setCustomValidity("");
+    }
+    const regionNames: Record<string, string> = {
+      state: "State",
+      province: "Province",
+      county: "County",
+      district: "District",
+      prefecture: "Prefecture",
+      emirate: "Emirate",
+      area: "Area",
+      island: "Island",
+    };
+    element(container, '[data-address-field="S"] > span').textContent =
+      regionNames[rule?.state_name_type ?? ""] ?? "State / province / region";
+    element(container, '[data-address-field="Z"] > span').textContent =
+      rule?.zip_name_type === "zip"
+        ? "ZIP code"
+        : rule?.zip_name_type === "pin"
+          ? "PIN code"
+          : "Postal code";
+    element(container, '[data-address-field="C"] > span').textContent =
+      rule?.locality_name_type === "post_town" ? "Post town" : "City";
+  }
+  function validatePhone(format = false) {
+    const value = phone.value.trim();
+    phone.setCustomValidity("");
+    if (!value) return;
+    if (!useStructured && !country.value) {
+      // Older optional replies have no country context for their local number.
+      if (!/\d/.test(value)) phone.setCustomValidity("Enter a phone number.");
+      return;
+    }
+    // Let country metadata recognize its own dialing prefix (011, 0011, etc.)
+    // before trying the common 00 form without a country context.
+    let parsed = parsePhoneNumberFromString(value, {
+      defaultCountry: country.value
+        ? (country.value as CountryCode)
+        : undefined,
+      extract: false,
+    });
+    if (!parsed?.isValid() && value.startsWith("00")) {
+      parsed = parsePhoneNumberFromString(`+${value.slice(2)}`, {
+        extract: false,
+      });
+    }
+    let international = value.startsWith("+") || value.startsWith("00");
+    if (parsed?.isValid()) {
+      const rawDigits = value.replace(/\D/g, "");
+      const dialingDigits = parsed.ext
+        ? rawDigits.slice(0, -parsed.ext.length)
+        : rawDigits;
+      const internationalDigits = `${parsed.countryCallingCode}${parsed.nationalNumber}`;
+      const dialingPrefix = dialingDigits.slice(0, -internationalDigits.length);
+      international ||=
+        dialingDigits.endsWith(internationalDigits) &&
+        /^0\d*$/.test(dialingPrefix);
+    }
+    if (!parsed?.isValid()) {
+      phone.setCustomValidity(
+        !international && !country.value
+          ? "Select your address country or include a phone country code, such as +44."
+          : "Enter a valid phone number, including its country code if needed.",
+      );
+    } else if (format) {
+      phone.value = international
+        ? parsed.formatInternational()
+        : parsed.formatNational();
+    }
+  }
+  function addressError(
+    input: HTMLInputElement | HTMLTextAreaElement,
+    message: string,
+  ) {
+    const label = input.closest<HTMLElement>("label");
+    if (label) label.hidden = false;
+    input.setCustomValidity(message);
+  }
+  function addressParticipates(input: HTMLInputElement | HTMLTextAreaElement) {
+    // Keep dormant input values for switching back, without carrying one
+    // country's optional components into a different country's saved address.
+    return (
+      (loadedCountry !== "" && country.value === loadedCountry) ||
+      !input.closest<HTMLElement>("label")?.hidden
+    );
+  }
+  function validateAddress() {
+    syncAddress();
+    if (!useStructured) return;
+    for (const input of Object.values(inputs)) {
+      if (!addressParticipates(input)) continue;
+      if (input.required && !input.value.trim())
+        addressError(input, "Please complete this address field.");
+      else if (input.value.trim().length > input.maxLength)
+        addressError(input, `Use no more than ${input.maxLength} characters.`);
+      else if (
+        Array.from(input.value).some((character) => {
+          const code = character.charCodeAt(0);
+          return (
+            code === 127 ||
+            (code < 32 && !(input === street && (code === 9 || code === 10)))
+          );
+        })
+      )
+        addressError(input, "Remove unsupported characters from this field.");
+    }
+    const zip = addressRules[country.value]?.zip;
+    if (zip && addressParticipates(postalCode) && postalCode.value.trim()) {
+      if (!new RegExp(`^(?:${zip})$`, "i").test(postalCode.value.trim()))
+        addressError(postalCode, "Enter a valid postal code for this country.");
+    }
+    if (
+      country.validity.valid &&
+      Object.values(inputs).every(
+        (input) => !addressParticipates(input) || input.validity.valid,
+      )
+    ) {
+      try {
+        normalizeAddress_(draftAddress());
+      } catch (error) {
+        addressError(
+          street,
+          error instanceof Error
+            ? error.message
+            : "Check your mailing address.",
+        );
+      }
+    }
+  }
+  function draftAddress(): MailingAddress {
+    return {
+      country: country.value,
+      street: street.value.trim(),
+      city: addressParticipates(city) ? city.value.trim() : "",
+      region: addressParticipates(region) ? region.value.trim() : "",
+      postalCode: addressParticipates(postalCode)
+        ? postalCode.value.trim()
+        : "",
+    };
+  }
+  country.addEventListener("change", () => {
+    syncAddress();
+    validatePhone();
+  });
+  phone.addEventListener("blur", () => validatePhone(true));
+  postalCode.addEventListener("blur", validateAddress);
+  for (const input of [email, phone, street, city, region, postalCode]) {
+    input.addEventListener("input", () => input.setCustomValidity(""));
+  }
+  return {
+    load(contact?: Contact) {
+      email.value = contact?.email ?? "";
+      phone.value = contact?.phone ?? "";
+      phone.setCustomValidity("");
+      legacy.value = contact?.mailingAddress ?? "";
+      useStructured = detailsMode || Boolean(contact?.address);
+      previous.hidden =
+        !detailsMode || Boolean(contact?.address) || !contact?.mailingAddress;
+      element(previous, ".rsvp-previous-value").textContent =
+        contact?.mailingAddress ?? "";
+      loadedCountry = contact?.address?.country ?? "";
+      country.value = loadedCountry;
+      street.value =
+        contact?.address?.street ??
+        (detailsMode ? (contact?.mailingAddress ?? "") : "");
+      city.value = contact?.address?.city ?? "";
+      region.value = contact?.address?.region ?? "";
+      postalCode.value = contact?.address?.postalCode ?? "";
+      syncAddress();
+    },
+    validate() {
+      email.value = email.value.trim();
+      validateAddress();
+      validatePhone(true);
+    },
+    value(): Contact {
+      const contact: Contact = {
+        email: email.value.trim(),
+        phone: phone.value.trim(),
+        mailingAddress: legacy.value.trim(),
+      };
+      if (useStructured) {
+        const address = normalizeAddress_(draftAddress());
+        contact.address = address;
+        contact.mailingAddress = formatAddress_(address);
+      }
+      return contact;
+    },
+  };
+}
+
 function guestFields(
   id: number,
   mode: ResponseMode,
@@ -181,7 +483,7 @@ function guestFields(
       <legend>Would you need a hotel room?</legend>
       <p id="hotel-help-${id}">This helps us plan our room block.</p>
       <div class="rsvp-choices">
-        <label><input type="radio" name="hotel-${id}" value="yes" required /> ${detailsMode ? "Yes, if we can make it" : "Yes"}</label>
+        <label><input type="radio" name="hotel-${id}" value="yes" required /> <span class="rsvp-hotel-yes-label">Yes</span></label>
         <label><input type="radio" name="hotel-${id}" value="no" required /> No</label>
       </div>
     </fieldset>
@@ -195,6 +497,7 @@ function guestFields(
   const food = element<HTMLFieldSetElement>(card, ".rsvp-food");
   const attendance = element<HTMLFieldSetElement>(card, ".rsvp-attendance");
   const hotel = element<HTMLFieldSetElement>(card, ".rsvp-hotel");
+  const hotelYesLabel = element<HTMLElement>(hotel, ".rsvp-hotel-yes-label");
   const attending = element<HTMLInputElement>(
     attendance,
     '[value="attending"]',
@@ -220,6 +523,9 @@ function guestFields(
     food.disabled = food.hidden;
     const unsure =
       attendance.querySelector<HTMLInputElement>('[value="unsure"]');
+    hotelYesLabel.textContent = unsure?.checked
+      ? "Yes, if we can make it"
+      : "Yes";
     hotel.hidden = !attending.checked && !unsure?.checked;
     hotel.disabled = hotel.hidden;
   }
@@ -274,23 +580,11 @@ export function showRsvp(opener: HTMLElement) {
       <h2 id="rsvp-title" tabindex="-1" autofocus>${detailsMode ? "Share your details" : "Your RSVP"}</h2>
       <p class="rsvp-intro" role="status"></p>
       <button type="button" class="rsvp-primary rsvp-retry" hidden>Try again</button>
-      <form hidden>
+      <form hidden novalidate>
         <fieldset class="rsvp-editor" aria-label="Your ${subject}">
           <div class="rsvp-cards"></div>
           <button type="button" class="rsvp-text-action rsvp-add">Add another invited guest</button>
-          <fieldset class="rsvp-contact">
-            <legend>Household contact details <small>(optional)</small></legend>
-            <p>Share one set of contact details for your household.</p>
-            <label class="rsvp-field"><span>Email address</span>
-              <input name="email" type="email" autocomplete="section-household email" maxlength="254" />
-            </label>
-            <label class="rsvp-field"><span>Phone number</span>
-              <input name="phone" type="tel" autocomplete="section-household tel" maxlength="60" pattern=".*[0-9].*" title="Include a digit in your phone number." />
-            </label>
-            <label class="rsvp-field"><span>Mailing address</span>
-              <textarea name="mailingAddress" rows="3" autocomplete="section-household street-address" maxlength="500"></textarea>
-            </label>
-          </fieldset>
+          <fieldset class="rsvp-contact"></fieldset>
         </fieldset>
         <p class="rsvp-error" role="alert" hidden></p>
         <button type="button" class="rsvp-text-action rsvp-reload" hidden>Replace my edits with the saved ${subject}</button>
@@ -320,9 +614,7 @@ export function showRsvp(opener: HTMLElement) {
   const editor = element<HTMLFieldSetElement>(form, ".rsvp-editor");
   const cards = element(form, ".rsvp-cards");
   const add = element<HTMLButtonElement>(form, ".rsvp-add");
-  const email = element<HTMLInputElement>(form, '[name="email"]');
-  const phone = element<HTMLInputElement>(form, '[name="phone"]');
-  const address = element<HTMLTextAreaElement>(form, '[name="mailingAddress"]');
+  const contact = contactFields(element(form, ".rsvp-contact"), detailsMode);
   const error = element(form, ".rsvp-error");
   const reload = element<HTMLButtonElement>(form, ".rsvp-reload");
   const save = element<HTMLButtonElement>(form, ".rsvp-save");
@@ -384,9 +676,7 @@ export function showRsvp(opener: HTMLElement) {
     } else {
       addRow();
     }
-    email.value = reply?.contact.email ?? "";
-    phone.value = reply?.contact.phone ?? "";
-    address.value = reply?.contact.mailingAddress ?? "";
+    contact.load(reply?.contact);
     form.hidden = false;
     confirmation.hidden = true;
     retry.hidden = true;
@@ -576,15 +866,15 @@ export function showRsvp(opener: HTMLElement) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (offlineReview || saving || !reload.hidden) return;
+    // Autofill can replace values without input/change events. Refresh custom
+    // errors before checking the form's native required and email constraints.
+    contact.validate();
     if (!form.reportValidity()) return;
     const reply: Reply = {
+      schemaVersion: 2,
       stage: responseMode,
       guests: rows.map((row) => row.value()),
-      contact: {
-        email: email.value.trim(),
-        phone: phone.value.trim(),
-        mailingAddress: address.value.trim(),
-      },
+      contact: contact.value(),
     };
     saving = true;
     // The save owns the next revision. An older in-flight read may finish, but

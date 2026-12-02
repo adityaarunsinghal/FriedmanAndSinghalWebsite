@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { formatAddress_, normalizeAddress_ } from "../src/address.ts";
 
 const cookieName = "fas_rsvp_edit";
 const maxBodyBytes = 64 * 1024;
@@ -175,9 +176,10 @@ async function readBody(req) {
   }
 }
 
-function validateContact(contact, saved = emptyContact) {
+function validateContact(contact, saved = emptyContact, required = false) {
   // An older form sends no contact fields. Only explicit empty strings clear them.
-  if (contact === undefined) return saved;
+  if (contact === undefined && !required) return saved;
+  if (contact === undefined) contact = {};
   if (!contact || typeof contact !== "object" || Array.isArray(contact)) {
     throw new RequestError(400, "Check your household contact details.");
   }
@@ -192,15 +194,39 @@ function validateContact(contact, saved = emptyContact) {
     return value.trim();
   }
   const email = field("email", "valid email address", 254);
-  if (email && !emailPattern.test(email)) {
+  if ((required && !email) || (email && !emailPattern.test(email))) {
     throw new RequestError(400, "Check your household email address.");
   }
   const phone = field("phone", "phone number", 60);
   if (phone && (!/\d/.test(phone) || /[\r\n]/.test(phone))) {
     throw new RequestError(400, "Check your household phone number.");
   }
-  const mailingAddress = field("mailingAddress", "mailing address", 500);
-  return { email, phone, mailingAddress };
+  if (required) {
+    const mainDigits = phone
+      .split(/ *(?:ext\.?|x|#) */i)[0]
+      .replace(/^00/, "")
+      .replace(/\D/g, "");
+    if (
+      !/^\+?[0-9() .-]+(?: *(?:ext\.?|x|#) *[0-9]{1,6})?$/i.test(phone) ||
+      mainDigits.length < 3 ||
+      mainDigits.length > 15
+    ) {
+      throw new RequestError(400, "Enter a complete household phone number.");
+    }
+  }
+  let mailingAddress = field("mailingAddress", "mailing address", 500);
+  const candidate =
+    contact.address === undefined ? saved.address : contact.address;
+  let address;
+  if (required || candidate !== undefined) {
+    try {
+      address = normalizeAddress_(candidate);
+      mailingAddress = formatAddress_(address);
+    } catch (error) {
+      throw new RequestError(400, error.message);
+    }
+  }
+  return { email, phone, mailingAddress, ...(address ? { address } : {}) };
 }
 
 function validateReply(body, savedReply) {
@@ -214,6 +240,13 @@ function validateReply(body, savedReply) {
       : body.reply.stage;
   if (stage !== undefined && stage !== "details" && stage !== "rsvp") {
     throw new RequestError(400, "Choose a valid reply stage.");
+  }
+  const schemaVersion =
+    body.reply.schemaVersion === undefined
+      ? savedReply?.schemaVersion
+      : body.reply.schemaVersion;
+  if (schemaVersion !== undefined && schemaVersion !== 2) {
+    throw new RequestError(400, "Choose a valid reply schema version.");
   }
   const details = stage === "details";
   const nameKey = (guest) =>
@@ -231,7 +264,12 @@ function validateReply(body, savedReply) {
   };
   return {
     ...(stage === undefined ? {} : { stage }),
-    contact: validateContact(body.reply.contact, savedReply?.contact),
+    ...(schemaVersion === 2 ? { schemaVersion } : {}),
+    contact: validateContact(
+      body.reply.contact,
+      savedReply?.contact,
+      details && schemaVersion === 2,
+    ),
     guests: guests.map((guest, index) => {
       const label = `Guest ${index + 1}`;
       const name = typeof guest?.name === "string" ? guest.name.trim() : "";

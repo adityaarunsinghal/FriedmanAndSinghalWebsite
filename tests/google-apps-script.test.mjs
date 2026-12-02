@@ -193,6 +193,10 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
     },
   };
   const srv = vm.createContext(globals);
+  vm.runInContext(
+    fs.readFileSync(`${root}/google-apps-script/AddressRules.gs`, "utf8"),
+    srv,
+  );
   vm.runInContext(content, srv);
   const id1 = "1".repeat(32),
     id2 = "2".repeat(32),
@@ -468,6 +472,19 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   const detailsBase = srv.readReply({ token: detailsToken });
   const detailsReply = {
     stage: "details",
+    schemaVersion: 2,
+    contact: {
+      email: "details@example.test",
+      phone: "+1 (202) 555-0134 ext. 12",
+      mailingAddress: "123 Test Lane, Apt 2\nAlbany, NY 12207",
+      address: {
+        country: "US",
+        street: "123 Test Lane, Apt 2",
+        city: "Albany",
+        region: "NY",
+        postalCode: "12207",
+      },
+    },
     guests: [
       {
         name: "<Early guest>",
@@ -496,6 +513,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   );
   const early = srv.saveReply(detailsRequest);
   assert.equal(early.status, 200);
+  assert.equal(early.reply.schemaVersion, 2);
   assert.equal(mails.length, beforeDetailsMail + 2);
   const earlyRow = rows.at(-1);
   assert.equal(earlyRow.length, 20);
@@ -503,6 +521,10 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(earlyRow[5], "");
   assert.equal(earlyRow[16], "details");
   assert.equal(earlyRow[17], "'Unsure guest");
+  assert.equal(
+    early.reply.contact.mailingAddress,
+    "123 Test Lane, Apt 2\nAlbany, NY 12207\nUnited States",
+  );
   assert.equal(earlyRow[18], "'<Early guest> — Yes\nUnsure guest — Yes");
   assert.equal(
     earlyRow[19],
@@ -537,6 +559,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
     etag: early.etag,
     reply: {
       stage: "details",
+      schemaVersion: 2,
       guests: detailsReply.guests.map(({ name }) => ({
         name,
         attendance: "declining",
@@ -574,6 +597,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
       { name: 42 },
     ].map((changes) => ({
       stage: "details",
+      schemaVersion: 2,
       guests: [{ ...detailsReply.guests[0], ...changes }],
     })),
     {
@@ -606,6 +630,7 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   const cachedReply = srv.saveReply(cachedRequest);
   assert.equal(cachedReply.status, 200);
   assert.equal(cachedReply.reply.stage, "details");
+  assert.equal(cachedReply.reply.schemaVersion, 2);
   assert.deepEqual(
     Array.from(cachedReply.reply.guests, (guest) => guest.hotelNeeded),
     ["no", "yes", "yes"],
@@ -638,6 +663,8 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
     etag: formalReply.etag,
     reply: {
       stage: "details",
+      schemaVersion: 2,
+      contact: detailsReply.contact,
       guests: [
         { name: "<Early guest>", attendance: "attending" },
         { name: "<Early guest>", attendance: "unsure" },
@@ -770,6 +797,8 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
     etag: srv.readReply({ token: legacyHotelToken }).etag,
     reply: {
       stage: "details",
+      schemaVersion: 2,
+      contact: detailsReply.contact,
       guests: [
         {
           name: "Legacy hotel guest",
@@ -791,4 +820,252 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   });
   assert.equal(retainedHotel.status, 200);
   assert.equal(retainedHotel.reply.guests[0].hotelNeeded, "unsure");
+
+  const contactToken = "10".repeat(32);
+  let contactBase = srv.readReply({ token: contactToken });
+  const contactReply = {
+    stage: "details",
+    schemaVersion: 2,
+    contact: detailsReply.contact,
+    guests: [{ name: "Contact guest", attendance: "unsure" }],
+  };
+  const saveContact = (contact, index) =>
+    srv.saveReply({
+      token: contactToken,
+      requestId: index.toString(16).padStart(32, "0"),
+      etag: contactBase.etag,
+      reply: { ...contactReply, contact },
+    });
+  for (const contact of [
+    undefined,
+    {},
+    { ...detailsReply.contact, email: "" },
+    { ...detailsReply.contact, email: "not-an-email" },
+    { ...detailsReply.contact, phone: "" },
+    { ...detailsReply.contact, phone: "12" },
+    { ...detailsReply.contact, phone: "1234567890123456" },
+    { ...detailsReply.contact, phone: "+44 CALL ME" },
+    { ...detailsReply.contact, phone: "1234+56789" },
+    { ...detailsReply.contact, phone: "020\n79460958" },
+    ...[
+      undefined,
+      null,
+      [],
+      "123 Unstructured Lane",
+      { ...detailsReply.contact.address, country: "XX" },
+      { ...detailsReply.contact.address, street: "" },
+      { ...detailsReply.contact.address, city: "" },
+      { ...detailsReply.contact.address, region: "" },
+      { ...detailsReply.contact.address, postalCode: "" },
+      { ...detailsReply.contact.address, postalCode: "ABCDE" },
+      { ...detailsReply.contact.address, city: "Albany\nInjected" },
+      { ...detailsReply.contact.address, street: 123 },
+    ].map((address) => ({ ...detailsReply.contact, address })),
+  ]) {
+    assert.equal(saveContact(contact, 100).status, 400);
+  }
+  const addressCases = [
+    detailsReply.contact.address,
+    {
+      country: "CA",
+      street: "111 Wellington St",
+      city: "Ottawa",
+      region: "ON",
+      postalCode: "k1a 0a9",
+    },
+    {
+      country: "GB",
+      street: "10 Downing Street",
+      city: "London",
+      region: "",
+      postalCode: "SW1A 2AA",
+    },
+    {
+      country: "IN",
+      street: "1 Parliament Street",
+      city: "New Delhi",
+      region: "Delhi",
+      postalCode: "110001",
+    },
+    {
+      country: "HK",
+      street: "1 Nathan Road",
+      city: "Hong Kong",
+      region: "Kowloon",
+      postalCode: "",
+    },
+  ];
+  for (const [index, address] of addressCases.entries()) {
+    const result = saveContact(
+      {
+        ...detailsReply.contact,
+        address,
+        mailingAddress: "UNTRUSTED ADDRESS STRING",
+      },
+      101 + index,
+    );
+    assert.equal(result.status, 200);
+    assert.equal(
+      result.reply.contact.address.postalCode,
+      address.postalCode.toUpperCase(),
+    );
+    assert.ok(result.reply.contact.mailingAddress.includes(address.street));
+    assert.ok(!result.reply.contact.mailingAddress.includes("UNTRUSTED"));
+    assert.equal(
+      JSON.parse(rows.at(-1)[10]).contact.mailingAddress,
+      result.reply.contact.mailingAddress,
+    );
+    contactBase = result;
+  }
+  for (const [index, phone] of [
+    "+44 20 7946 0958",
+    "020 7946 0958",
+    "0044 20 7946 0958",
+    "+91 98765 43210",
+    "+1 (202) 555-0134 ext. 12",
+    "8888",
+  ].entries()) {
+    const result = saveContact(
+      {
+        ...detailsReply.contact,
+        phone,
+        address:
+          phone === "8888"
+            ? {
+                country: "NU",
+                street: "1 Main Road",
+                city: "Alofi",
+                region: "",
+                postalCode: "",
+              }
+            : detailsReply.contact.address,
+      },
+      110 + index,
+    );
+    assert.equal(result.status, 200);
+    assert.equal(result.reply.contact.phone, phone);
+    if (phone === "8888")
+      assert.equal(result.reply.contact.address.country, "NU");
+    contactBase = result;
+  }
+
+  // Old details snapshots remain readable; only a new write must complete
+  // required contact. The old row is retained byte-for-byte in history.
+  const incompleteToken = "11".repeat(32);
+  const incompleteReply = {
+    stage: "details",
+    contact: {
+      email: "",
+      phone: "",
+      mailingAddress: "Original handwritten address",
+    },
+    guests: [
+      {
+        name: "Old details guest",
+        attendance: "unsure",
+        meal: "no-preference",
+        dietaryNotes: "",
+      },
+    ],
+  };
+  const incompleteKey = createHash("sha256")
+    .update(incompleteToken)
+    .digest("hex");
+  srv.appendRevision_(
+    sheet,
+    incompleteKey,
+    1,
+    "12".repeat(16),
+    incompleteReply,
+    null,
+  );
+  const originalRow = JSON.stringify(rows.at(-1));
+  const originalRowIndex = rows.length - 1;
+  const incompleteBase = srv.readReply({ token: incompleteToken });
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(incompleteBase.reply)),
+    incompleteReply,
+  );
+  assert.equal(
+    srv.saveReply({
+      token: incompleteToken,
+      requestId: "13".repeat(16),
+      etag: incompleteBase.etag,
+      reply: { ...incompleteReply, schemaVersion: 2 },
+    }).status,
+    400,
+  );
+  const completed = srv.saveReply({
+    token: incompleteToken,
+    requestId: "13".repeat(16),
+    etag: incompleteBase.etag,
+    reply: {
+      ...incompleteReply,
+      schemaVersion: 2,
+      contact: detailsReply.contact,
+    },
+  });
+  assert.equal(completed.status, 200);
+  assert.equal(JSON.stringify(rows[originalRowIndex]), originalRow);
+
+  const legacyClientToken = "14".repeat(32);
+  let legacyClientBase = srv.readReply({ token: legacyClientToken });
+  const legacyClientReply = {
+    stage: "details",
+    guests: [{ name: "Cached guest", attendance: "unsure", dietaryNotes: "" }],
+  };
+  let requestNumber = 200;
+  const saveLegacyClient = (reply) =>
+    srv.saveReply({
+      token: legacyClientToken,
+      etag: legacyClientBase.etag,
+      requestId: (requestNumber++).toString(16).padStart(32, "0"),
+      reply,
+    });
+  legacyClientBase = saveLegacyClient(legacyClientReply);
+  assert.equal(legacyClientBase.status, 200);
+  assert.equal(legacyClientBase.reply.schemaVersion, undefined);
+  assert.equal(legacyClientBase.reply.contact.mailingAddress, "");
+  for (const schemaVersion of [null, 0, 1, 3, "2"])
+    assert.equal(
+      saveLegacyClient({ ...legacyClientReply, schemaVersion }).status,
+      400,
+    );
+  assert.equal(
+    saveLegacyClient({ ...legacyClientReply, schemaVersion: 2 }).status,
+    400,
+  );
+  legacyClientBase = saveLegacyClient({
+    ...legacyClientReply,
+    schemaVersion: 2,
+    contact: detailsReply.contact,
+  });
+  assert.equal(legacyClientBase.status, 200);
+  assert.equal(legacyClientBase.reply.schemaVersion, 2);
+  assert.equal(
+    saveLegacyClient({ ...legacyClientReply, contact: { email: "" } }).status,
+    400,
+  );
+  legacyClientBase = saveLegacyClient(legacyClientReply);
+  assert.equal(legacyClientBase.status, 200);
+  assert.equal(legacyClientBase.reply.schemaVersion, 2);
+  assert.equal(legacyClientBase.reply.contact.address.country, "US");
+  const privateToken = "15".repeat(32);
+  const privateReply = srv.saveReply({
+    token: privateToken,
+    etag: srv.readReply({ token: privateToken }).etag,
+    requestId: "16".repeat(16),
+    reply: {
+      stage: "rsvp",
+      schemaVersion: 2,
+      guests: [
+        { name: "Private guest", attendance: "attending", dietaryNotes: "" },
+      ],
+    },
+  });
+  assert.equal(privateReply.status, 200);
+  assert.equal(privateReply.reply.schemaVersion, 2);
+  assert.equal(privateReply.reply.contact.email, "");
+  assert.equal(privateReply.reply.contact.phone, "");
+  assert.equal(privateReply.reply.contact.mailingAddress, "");
 });

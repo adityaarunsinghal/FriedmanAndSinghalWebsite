@@ -53,6 +53,7 @@ html:has(.rsvp-dialog[open]) {
 
 .rsvp-dialog button,
 .rsvp-dialog input,
+.rsvp-dialog select,
 .rsvp-dialog textarea {
   font: inherit;
 }
@@ -61,7 +62,7 @@ html:has(.rsvp-dialog[open]) {
   cursor: pointer;
 }
 
-.rsvp-dialog :is(button, input, textarea):focus-visible {
+.rsvp-dialog :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--reply-sage);
   outline-offset: 3px;
 }
@@ -107,7 +108,8 @@ html:has(.rsvp-dialog[open]) {
 
 .rsvp-field > span,
 .rsvp-attendance > legend,
-.rsvp-hotel > legend {
+.rsvp-hotel > legend,
+.rsvp-address > legend {
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -162,9 +164,10 @@ html:has(.rsvp-dialog[open]) {
   font-weight: 400;
 }
 
-.rsvp-field :is(input, textarea) {
+.rsvp-field :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   min-height: 2.75rem;
   padding: 0.55rem 0.75rem;
   border: 1px solid #ab988c;
@@ -172,6 +175,36 @@ html:has(.rsvp-dialog[open]) {
   color: #392c2a;
   background-color: #fffdf9;
   line-height: 1.35;
+}
+
+.rsvp-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23564842' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+}
+
+.rsvp-dialog .rsvp-address {
+  margin-top: 1.25rem;
+}
+
+.rsvp-previous-address {
+  margin-top: 0.6rem;
+  padding: 0.75rem;
+  border-left: 2px solid var(--reply-line);
+  background-color: #f4ede2;
+}
+
+.rsvp-previous-address :where(p + p) {
+  margin-top: 0.45rem;
+}
+
+.rsvp-previous-value {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .rsvp-field textarea {
