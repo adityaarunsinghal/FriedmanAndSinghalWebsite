@@ -176,7 +176,12 @@ async function readBody(req) {
   }
 }
 
-function validateContact(contact, saved = emptyContact, required = false) {
+function validateContact(
+  contact,
+  saved = emptyContact,
+  required = false,
+  strict = required,
+) {
   // An older form sends no contact fields. Only explicit empty strings clear them.
   if (contact === undefined && !required) return saved;
   if (contact === undefined) contact = {};
@@ -201,7 +206,7 @@ function validateContact(contact, saved = emptyContact, required = false) {
   if (phone && (!/\d/.test(phone) || /[\r\n]/.test(phone))) {
     throw new RequestError(400, "Check your household phone number.");
   }
-  if (required) {
+  if (required || (strict && phone)) {
     const mainDigits = phone
       .split(/ *(?:ext\.?|x|#) */i)[0]
       .replace(/^00/, "")
@@ -218,7 +223,18 @@ function validateContact(contact, saved = emptyContact, required = false) {
   const candidate =
     contact.address === undefined ? saved.address : contact.address;
   let address;
-  if (required || candidate !== undefined) {
+  const blankAddress =
+    !required &&
+    strict &&
+    candidate &&
+    typeof candidate === "object" &&
+    !Array.isArray(candidate) &&
+    ["country", "street", "city", "region", "postalCode"].every(
+      (key) =>
+        candidate[key] === undefined ||
+        (typeof candidate[key] === "string" && !candidate[key].trim()),
+    );
+  if ((required || candidate !== undefined) && !blankAddress) {
     try {
       address = normalizeAddress_(candidate);
       mailingAddress = formatAddress_(address);
@@ -268,6 +284,9 @@ function validateReply(body, savedReply) {
     contact: validateContact(
       body.reply.contact,
       savedReply?.contact,
+      details &&
+        schemaVersion === 2 &&
+        !guests.every((guest) => guest?.attendance === "declining"),
       details && schemaVersion === 2,
     ),
     guests: guests.map((guest, index) => {

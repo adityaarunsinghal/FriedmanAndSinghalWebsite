@@ -242,7 +242,7 @@ function latest_(sheet, key) {
   return { revision: 0, requestId: null, reply: null };
 }
 
-function validatedContact_(value, saved, required = false) {
+function validatedContact_(value, saved, required = false, strict = required) {
   const previous = saved || { email: "", phone: "", mailingAddress: "" };
   if (value === undefined && !required) return previous;
   if (value === undefined) value = {};
@@ -260,7 +260,7 @@ function validatedContact_(value, saved, required = false) {
   const phone = text("phone", 60);
   if (phone && (!/\d/.test(phone) || /[\r\n]/.test(phone)))
     invalid_(400, "Check your household phone number.");
-  if (required) {
+  if (required || (strict && phone)) {
     const mainDigits = phone
       .split(/ *(?:ext\.?|x|#) */i)[0]
       .replace(/^00/, "")
@@ -276,7 +276,18 @@ function validatedContact_(value, saved, required = false) {
   const candidate =
     value.address === undefined ? previous.address : value.address;
   let address;
-  if (required || candidate !== undefined) {
+  const blankAddress =
+    !required &&
+    strict &&
+    candidate &&
+    typeof candidate === "object" &&
+    !Array.isArray(candidate) &&
+    ["country", "street", "city", "region", "postalCode"].every(
+      (key) =>
+        candidate[key] === undefined ||
+        (typeof candidate[key] === "string" && !candidate[key].trim()),
+    );
+  if ((required || candidate !== undefined) && !blankAddress) {
     try {
       address = normalizeAddress_(candidate);
       mailingAddress = formatAddress_(address);
@@ -312,6 +323,9 @@ function validatedReply_(reply, savedReply) {
   const contact = validatedContact_(
     reply.contact,
     savedReply?.contact,
+    details &&
+      schemaVersion === 2 &&
+      !reply.guests.every((guest) => guest?.attendance === "declining"),
     details && schemaVersion === 2,
   );
   const nameKey = (guest) =>

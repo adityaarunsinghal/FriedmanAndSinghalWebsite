@@ -778,6 +778,79 @@ describe("local RSVP API through the Vite development and preview servers", () =
     );
   });
 
+  test("allows blank contact only when every version-2 details guest declines", async () => {
+    const session = await load(devUrl);
+    const allDecline = {
+      stage: "details",
+      schemaVersion: 2,
+      guests: [
+        { name: "Declining guest", attendance: "declining", dietaryNotes: "" },
+        { name: "Second guest", attendance: "declining", dietaryNotes: "" },
+      ],
+    };
+    assert.equal((await save(devUrl, session, allDecline)).status, 200);
+    let current = await load(devUrl, session.cookie);
+    const blankContact = {
+      email: "",
+      phone: "",
+      mailingAddress: "",
+      address: {
+        country: "",
+        street: "",
+        city: "",
+        region: "",
+        postalCode: "",
+      },
+    };
+    assert.equal(
+      (await save(devUrl, current, { ...allDecline, contact: blankContact }))
+        .status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.deepEqual(current.reply.contact, {
+      email: "",
+      phone: "",
+      mailingAddress: "",
+    });
+    for (const contact of [
+      { email: "invalid" },
+      { phone: "12" },
+      { phone: "+44 CALL ME" },
+      { address: { country: "US", street: "Incomplete address" } },
+    ]) {
+      assert.equal(
+        (await save(devUrl, current, { ...allDecline, contact })).status,
+        400,
+      );
+    }
+    for (const attendance of ["attending", "unsure"]) {
+      assert.equal(
+        (
+          await save(devUrl, current, {
+            guests: [
+              { ...allDecline.guests[0], attendance },
+              allDecline.guests[1],
+            ],
+          })
+        ).status,
+        400,
+      );
+    }
+    assert.equal(
+      (await save(devUrl, current, { ...allDecline, contact: detailsContact }))
+        .status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.equal(
+      (await save(devUrl, current, { guests: allDecline.guests })).status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.deepEqual(current.reply.contact.address, detailsContact.address);
+  });
+
   test("refuses cross-origin access and keeps private files out of both servers", async () => {
     const session = await load(devUrl);
     for (const url of [devUrl, previewUrl]) {

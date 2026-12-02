@@ -1068,4 +1068,66 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(privateReply.reply.contact.email, "");
   assert.equal(privateReply.reply.contact.phone, "");
   assert.equal(privateReply.reply.contact.mailingAddress, "");
+
+  const decliningToken = "17".repeat(32);
+  let decliningBase = srv.readReply({ token: decliningToken });
+  const allDecline = {
+    stage: "details",
+    schemaVersion: 2,
+    guests: [
+      { name: "Declining guest", attendance: "declining", dietaryNotes: "" },
+      { name: "Second guest", attendance: "declining", dietaryNotes: "" },
+    ],
+  };
+  const saveDeclining = (reply) =>
+    srv.saveReply({
+      token: decliningToken,
+      etag: decliningBase.etag,
+      requestId: (requestNumber++).toString(16).padStart(32, "0"),
+      reply,
+    });
+  decliningBase = saveDeclining(allDecline);
+  assert.equal(decliningBase.status, 200);
+  decliningBase = saveDeclining({
+    ...allDecline,
+    contact: {
+      email: "",
+      phone: "",
+      mailingAddress: "",
+      address: {
+        country: "",
+        street: "",
+        city: "",
+        region: "",
+        postalCode: "",
+      },
+    },
+  });
+  assert.equal(decliningBase.status, 200);
+  assert.equal(decliningBase.reply.contact.address, undefined);
+  assert.equal(decliningBase.reply.contact.email, "");
+  for (const contact of [
+    { email: "invalid" },
+    { phone: "12" },
+    { phone: "+44 CALL ME" },
+    { address: { country: "US", street: "Incomplete address" } },
+  ]) {
+    assert.equal(saveDeclining({ ...allDecline, contact }).status, 400);
+  }
+  for (const attendance of ["attending", "unsure"]) {
+    assert.equal(
+      saveDeclining({
+        guests: [{ ...allDecline.guests[0], attendance }, allDecline.guests[1]],
+      }).status,
+      400,
+    );
+  }
+  decliningBase = saveDeclining({
+    ...allDecline,
+    contact: detailsReply.contact,
+  });
+  assert.equal(decliningBase.status, 200);
+  decliningBase = saveDeclining({ guests: allDecline.guests });
+  assert.equal(decliningBase.status, 200);
+  assert.equal(decliningBase.reply.contact.address.country, "US");
 });

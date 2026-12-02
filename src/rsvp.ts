@@ -180,7 +180,7 @@ function element<T extends HTMLElement>(parent: ParentNode, selector: string) {
 
 function contactFields(container: HTMLElement, detailsMode: boolean) {
   container.innerHTML = `
-    <legend>Household contact details${detailsMode ? "" : " <small>(optional)</small>"}</legend>
+    <legend>Household contact details <small class="rsvp-contact-optional"${detailsMode ? " hidden" : ""}>(optional)</small></legend>
     <p>Share one set of contact details for your household.</p>
     <label class="rsvp-field"><span>Email address</span>
       <input name="email" type="email" autocomplete="section-household email" maxlength="254" ${detailsMode ? "required" : ""} />
@@ -238,7 +238,9 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
   );
   const inputs = { A: street, C: city, S: region, Z: postalCode };
   let useStructured = detailsMode;
+  let contactRequired = detailsMode;
   let loadedCountry = "";
+  let legacyStreetSeed = "";
   const primaryCountries = ["US", "IN", "DK"];
   function countryChoices(expanded: boolean, selected = "") {
     country.replaceChildren(new Option("Select country", ""));
@@ -261,9 +263,22 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
     country.value = selected;
   }
   countryChoices(false);
+  function addressRequired() {
+    return (
+      contactRequired ||
+      Boolean(country.value) ||
+      Object.values(inputs).some(
+        (input) =>
+          addressParticipates(input) &&
+          input.value.trim() &&
+          (input !== street || input.value.trim() !== legacyStreetSeed),
+      )
+    );
+  }
   function syncAddress() {
     const rule = addressRules[country.value];
-    country.required = useStructured;
+    const required = useStructured && addressRequired();
+    country.required = required;
     structured.hidden = !useStructured;
     structured.disabled = !useStructured;
     legacyLabel.hidden = useStructured;
@@ -277,7 +292,7 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
           : !rule || (rule.fmt ?? "%A%n%C %S %Z").includes(`%${token}`));
       if (label) label.hidden = !visible;
       input.required =
-        useStructured &&
+        required &&
         visible &&
         (token === "A" || (rule?.require ?? "A").includes(token));
       input.setCustomValidity("");
@@ -367,7 +382,7 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
   }
   function validateAddress() {
     syncAddress();
-    if (!useStructured) return;
+    if (!useStructured || !addressRequired()) return;
     for (const input of Object.values(inputs)) {
       if (!addressParticipates(input)) continue;
       if (input.required && !input.value.trim())
@@ -439,6 +454,13 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
     input.addEventListener("input", () => input.setCustomValidity(""));
   }
   return {
+    setRequired(required: boolean) {
+      contactRequired = detailsMode && required;
+      email.required = contactRequired;
+      phone.required = contactRequired;
+      element(container, ".rsvp-contact-optional").hidden = contactRequired;
+      syncAddress();
+    },
     load(contact?: Contact) {
       email.value = contact?.email ?? "";
       phone.value = contact?.phone ?? "";
@@ -457,6 +479,7 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
       street.value =
         contact?.address?.street ??
         (detailsMode ? (contact?.mailingAddress ?? "") : "");
+      legacyStreetSeed = contact?.address ? "" : street.value.trim();
       city.value = contact?.address?.city ?? "";
       region.value = contact?.address?.region ?? "";
       postalCode.value = contact?.address?.postalCode ?? "";
@@ -473,7 +496,7 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
         phone: phone.value.trim(),
         mailingAddress: legacy.value.trim(),
       };
-      if (useStructured) {
+      if (useStructured && addressRequired()) {
         const address = normalizeAddress_(draftAddress());
         contact.address = address;
         contact.mailingAddress = formatAddress_(address);
@@ -671,6 +694,18 @@ export function showRsvp(opener: HTMLElement) {
       remove.setAttribute("aria-label", `Remove guest ${index + 1}`);
     });
     add.hidden = rows.length >= 12;
+    updateContactRequirement();
+  }
+  function updateContactRequirement() {
+    const allDeclining =
+      rows.length > 0 &&
+      rows.every(
+        ({ card }) =>
+          card.querySelector<HTMLInputElement>(
+            '.rsvp-attendance [value="declining"]',
+          )?.checked,
+      );
+    contact.setRequired(detailsMode && !allDeclining);
   }
   function addRow(guest?: Guest, needsFormalAttendance = false) {
     const row = guestFields(
@@ -704,6 +739,7 @@ export function showRsvp(opener: HTMLElement) {
       addRow();
     }
     contact.load(reply?.contact);
+    updateContactRequirement();
     form.hidden = false;
     confirmation.hidden = true;
     retry.hidden = true;
@@ -895,6 +931,7 @@ export function showRsvp(opener: HTMLElement) {
     if (offlineReview || saving || !reload.hidden) return;
     // Autofill can replace values without input/change events. Refresh custom
     // errors before checking the form's native required and email constraints.
+    updateContactRequirement();
     contact.validate();
     if (!form.reportValidity()) return;
     const reply: Reply = {
@@ -969,8 +1006,13 @@ export function showRsvp(opener: HTMLElement) {
   form.addEventListener("input", () => {
     dirty = true;
   });
-  form.addEventListener("change", () => {
+  form.addEventListener("change", (event) => {
     dirty = true;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(".rsvp-attendance")
+    )
+      updateContactRequirement();
   });
   add.addEventListener("click", () => {
     dirty = true;
