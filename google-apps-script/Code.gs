@@ -16,6 +16,10 @@ const historyHeaders_ = [
   "Guest summary notification",
   "Guest summary sent at (UTC)",
   "New guests (JSON)",
+  "Reply stage",
+  "Unsure guests",
+  "Hotel preferences",
+  "Early availability",
 ];
 const snapshotColumn_ = 11;
 const notificationColumn_ = 12;
@@ -85,25 +89,7 @@ function setupRsvp_() {
         .setValues([historyHeaders_]);
       sheet.setFrozenRows(1);
       sheet.getRange(1, 1, 1, historyHeaders_.length).setFontWeight("bold");
-    } else {
-      const existingHeaders = sheet
-        .getRange(1, 1, 1, historyHeaders_.length)
-        .getValues()[0];
-      if (JSON.stringify(existingHeaders) !== JSON.stringify(historyHeaders_)) {
-        if (
-          JSON.stringify(existingHeaders.slice(0, 13)) !==
-            JSON.stringify(historyHeaders_.slice(0, 13)) ||
-          existingHeaders.slice(13).some(Boolean)
-        ) {
-          throw new Error(
-            "Check the RSVP history column headings before continuing.",
-          );
-        }
-        sheet
-          .getRange(1, 1, 1, historyHeaders_.length)
-          .setValues([historyHeaders_]);
-      }
-    }
+    } else ensureHistoryHeaders_(sheet);
     props.setProperty("notificationEmail", recipient);
     if (!props.getProperty("allowedOrigins"))
       props.setProperty("allowedOrigins", JSON.stringify(publicOrigins_));
@@ -124,13 +110,87 @@ function setupRsvp_() {
   }
 }
 
+function ensureHistoryHeaders_(sheet) {
+  const existing = sheet
+    .getRange(1, 1, 1, historyHeaders_.length)
+    .getValues()[0];
+  // Extend only recognized historical layouts. Never rewrite saved rows or
+  // move the first 16 columns used by the organizer's existing views.
+  const length = [20, 19, 16, 13].find(
+    (count) =>
+      JSON.stringify(existing.slice(0, count)) ===
+        JSON.stringify(historyHeaders_.slice(0, count)) &&
+      existing.slice(count).every((value) => !value),
+  );
+  if (length === undefined)
+    throw new Error(
+      "Check the RSVP history column headings before continuing.",
+    );
+  if (length < historyHeaders_.length) {
+    sheet
+      .getRange(1, length + 1, 1, historyHeaders_.length - length)
+      .setValues([historyHeaders_.slice(length)]);
+    SpreadsheetApp.flush();
+  }
+}
+
+function upgradeCurrentView_(book) {
+  const current = book.getSheetByName("Current RSVPs");
+  if (!current || current.getMaxColumns() < historyHeaders_.length) return;
+  const formulaFor = (lastColumn) =>
+    `=IFERROR(SORTN(SORT(FILTER('RSVP history'!A2:${lastColumn},'RSVP history'!B2:B<>""),1,FALSE),9^9,2,2,TRUE),"")`;
+  const anchor = current.getRange("A2");
+  const formula = anchor.getFormula();
+  const width =
+    formula === formulaFor("M") ? 13 : formula === formulaFor("P") ? 16 : 0;
+  // This is an adapter for the previously installed view, not a general
+  // spreadsheet migration. Custom formulas and user headings stay untouched.
+  if (!width) return;
+  const headers = current
+    .getRange(1, 1, 1, historyHeaders_.length)
+    .getValues()[0];
+  const length = [20, 16, 13].find(
+    (count) =>
+      JSON.stringify(headers.slice(0, count)) ===
+        JSON.stringify(historyHeaders_.slice(0, count)) &&
+      headers.slice(count).every((value) => !value),
+  );
+  if (length === undefined) return;
+  if (
+    (length < historyHeaders_.length &&
+      !current
+        .getRange(1, length + 1, 1, historyHeaders_.length - length)
+        .isBlank()) ||
+    !current
+      .getRange(
+        2,
+        width + 1,
+        Math.max(1, current.getLastRow() - 1),
+        historyHeaders_.length - width,
+      )
+      .isBlank()
+  )
+    return;
+  if (length < historyHeaders_.length) {
+    current
+      .getRange(1, length + 1, 1, historyHeaders_.length - length)
+      .setValues([historyHeaders_.slice(length)]);
+  }
+  // The only body cell changed is the original array-formula anchor.
+  anchor.setFormula(formulaFor("T"));
+  SpreadsheetApp.flush();
+}
+
 function privateHistory_() {
   const id =
     PropertiesService.getScriptProperties().getProperty("spreadsheetId");
   if (!id) throw new Error("Finish organizer setup.");
-  const sheet = SpreadsheetApp.openById(id).getSheetByName(historyName_);
+  const book = SpreadsheetApp.openById(id);
+  const sheet = book.getSheetByName(historyName_);
   if (!sheet || sheet.getLastRow() === 0)
     throw new Error("Finish organizer setup.");
+  ensureHistoryHeaders_(sheet);
+  upgradeCurrentView_(book);
   return sheet;
 }
 
@@ -202,7 +262,7 @@ function validatedContact_(value, saved) {
   return { email, phone, mailingAddress: text("mailingAddress", 500) };
 }
 
-function validatedReply_(reply, savedContact) {
+function validatedReply_(reply, savedReply) {
   if (
     !reply ||
     !Array.isArray(reply.guests) ||
@@ -211,17 +271,58 @@ function validatedReply_(reply, savedContact) {
   ) {
     invalid_(400, "Include between 1 and 12 guests.");
   }
-  const contact = validatedContact_(reply.contact, savedContact);
+  const stage =
+    reply.stage === undefined && savedReply?.stage === "details"
+      ? "details"
+      : reply.stage;
+  if (stage !== undefined && stage !== "details" && stage !== "rsvp")
+    invalid_(400, "Choose a valid reply stage.");
+  const details = stage === "details";
+  const contact = validatedContact_(reply.contact, savedReply?.contact);
+  const nameKey = (guest) =>
+    typeof guest?.name === "string"
+      ? guest.name.trim().toLocaleLowerCase()
+      : undefined;
+  const previousGuest = (name) => {
+    const matches = (savedReply?.guests || []).filter(
+      (guest) => nameKey(guest) === name,
+    );
+    return matches.length === 1 &&
+      reply.guests.filter((guest) => nameKey(guest) === name).length === 1
+      ? matches[0]
+      : undefined;
+  };
   const guests = reply.guests.map((guest, i) => {
     const label = `Guest ${i + 1}`;
     const name =
       guest && typeof guest.name === "string" ? guest.name.trim() : "";
     if (!name || name.length > 100)
       invalid_(400, `${label} needs a name of 1 to 100 characters.`);
-    const { attendance, dietaryNotes } = guest;
-    const meal = guest.meal === undefined ? "no-preference" : guest.meal;
-    if (attendance !== "attending" && attendance !== "declining")
+    const saved = previousGuest(name.toLocaleLowerCase());
+    const { attendance } = guest;
+    const meal =
+      guest.meal === undefined
+        ? details
+          ? (saved?.meal ?? "no-preference")
+          : "no-preference"
+        : guest.meal;
+    const dietaryNotes =
+      guest.dietaryNotes === undefined && details
+        ? (saved?.dietaryNotes ?? "")
+        : guest.dietaryNotes;
+    const hotelNeeded =
+      guest.hotelNeeded === undefined ? saved?.hotelNeeded : guest.hotelNeeded;
+    if (
+      attendance !== "attending" &&
+      attendance !== "declining" &&
+      !(details && attendance === "unsure")
+    )
       invalid_(400, `Choose attendance for ${label}.`);
+    if (
+      hotelNeeded !== undefined &&
+      !["yes", "no", "unsure"].includes(hotelNeeded)
+    )
+      invalid_(400, `Check the hotel preference for ${label}.`);
     if (
       !["no-preference", "vegetarian", "vegan"].includes(meal) ||
       typeof dietaryNotes !== "string" ||
@@ -229,20 +330,48 @@ function validatedReply_(reply, savedContact) {
     )
       invalid_(400, `Check the dietary details for ${label}.`);
     if (
+      !details &&
       attendance === "declining" &&
       (meal !== "no-preference" || dietaryNotes !== "")
     ) {
       invalid_(400, `Clear the dietary details for ${label}.`);
     }
-    return { name, attendance, meal, dietaryNotes };
+    return {
+      name,
+      attendance,
+      meal,
+      dietaryNotes,
+      ...(hotelNeeded === undefined ? {} : { hotelNeeded }),
+    };
   });
-  return { contact, guests };
+  return { ...(stage === undefined ? {} : { stage }), contact, guests };
 }
 
 function literalCell_(value) {
   // The leading apostrophe keeps a phone number, address or formula-looking
   // guest name literal in Sheets. The snapshot preserves the original text.
   return value ? `'${value}` : "";
+}
+
+function hotelPreferences_(guests) {
+  const labels = { yes: "Yes", no: "No", unsure: "Not sure yet" };
+  return guests
+    .filter((guest) => guest.attendance === "attending" && guest.hotelNeeded)
+    .map((guest) => `${guest.name} — ${labels[guest.hotelNeeded]}`)
+    .join("\n");
+}
+
+function availabilityLabel_(guest, details) {
+  if (details) {
+    return {
+      attending: "Likely to attend",
+      declining: "Not expecting to attend",
+      unsure: "Not sure yet",
+    }[guest.attendance];
+  }
+  return guest.attendance === "attending"
+    ? "Joyfully attending"
+    : "Unable to attend";
 }
 
 function appendRevision_(
@@ -290,8 +419,8 @@ function appendRevision_(
     `h-${key}`,
     revision,
     `r-${requestId}`,
-    literalCell_(names("attending")),
-    literalCell_(names("declining")),
+    reply.stage === "details" ? "" : literalCell_(names("attending")),
+    reply.stage === "details" ? "" : literalCell_(names("declining")),
     literalCell_(notes),
     literalCell_(contact.email),
     literalCell_(contact.phone),
@@ -302,6 +431,18 @@ function appendRevision_(
     newGuests.length ? "Pending" : "Not needed",
     "",
     JSON.stringify(newGuests),
+    reply.stage || "rsvp",
+    literalCell_(names("unsure")),
+    literalCell_(hotelPreferences_(guests)),
+    reply.stage === "details"
+      ? literalCell_(
+          guests
+            .map(
+              (guest) => `${guest.name} — ${availabilityLabel_(guest, true)}`,
+            )
+            .join("\n"),
+        )
+      : "",
   ];
   const row = sheet.getLastRow() + 1;
   sheet.appendRow(values);
@@ -326,7 +467,11 @@ function sendNotification_(sheet, row, revision) {
     [to, ...cc].map((address) => address.toLowerCase()),
   ).size;
   if (MailApp.getRemainingDailyQuota() < recipientCount) return false;
-  const kind = revision === 1 ? "New wedding RSVP" : "Updated wedding RSVP";
+  const reply = JSON.parse(sheet.getRange(row, snapshotColumn_).getValue());
+  const details = reply.stage === "details";
+  const kind =
+    (revision === 1 ? "New " : "Updated ") +
+    (details ? "wedding guest details" : "wedding RSVP");
   const link =
     sheet.getParent().getUrl() +
     "#gid=" +
@@ -341,7 +486,20 @@ function sendNotification_(sheet, row, revision) {
       kind +
       " saved (revision " +
       revision +
-      ").\n\nOpen the private RSVP history:\n" +
+      ").\n\n" +
+      (details
+        ? "Early availability (not a formal RSVP):\n" +
+          reply.guests
+            .map(
+              (guest) => `${guest.name} — ${availabilityLabel_(guest, true)}`,
+            )
+            .join("\n") +
+          "\n\n"
+        : "") +
+      (hotelPreferences_(reply.guests)
+        ? `Hotel preference:\n${hotelPreferences_(reply.guests)}\n\n`
+        : "") +
+      "Open the private response history:\n" +
       link,
   });
   sheet
@@ -373,17 +531,27 @@ function sendGuestSummary_(sheet, row) {
     return false;
   const guests = JSON.parse(sheet.getRange(row, 16).getValue() || "[]");
   if (!guests.length) return true;
-  const choices = (guest) =>
-    guest.attendance === "attending"
-      ? "Joyfully attending"
-      : "Unable to attend";
+  const reply = JSON.parse(sheet.getRange(row, snapshotColumn_).getValue());
+  const details = reply.stage === "details";
+  const choices = (guest) => availabilityLabel_(guest, details);
+  const extraLines = (guest) =>
+    [
+      guest.attendance === "attending" && guest.hotelNeeded
+        ? `Hotel preference: ${{ yes: "Yes", no: "No", unsure: "Not sure yet" }[guest.hotelNeeded]}`
+        : "",
+      !details && guest.dietaryNotes
+        ? `Dietary notes: ${guest.dietaryNotes}`
+        : "",
+    ].filter(Boolean);
   const text = guests
     .map(
       (guest) =>
         guest.name +
         " · " +
         choices(guest) +
-        (guest.dietaryNotes ? `\nDietary notes: ${guest.dietaryNotes}` : ""),
+        extraLines(guest)
+          .map((line) => `\n${line}`)
+          .join(""),
     )
     .join("\n\n");
   const cards = guests
@@ -394,24 +562,32 @@ function sendGuestSummary_(sheet, row) {
         '</strong><br><span style="line-height:1.8;color:#626a46">' +
         choices(guest) +
         "</span>" +
-        (guest.dietaryNotes
-          ? '<br><span style="color:#5d544a">Dietary notes: ' +
-            escapedHtml_(guest.dietaryNotes) +
-            "</span>"
-          : "") +
+        extraLines(guest)
+          .map(
+            (line) =>
+              '<br><span style="color:#5d544a">' +
+              escapedHtml_(line) +
+              "</span>",
+          )
+          .join("") +
         "</td></tr>",
     )
     .join("");
   MailApp.sendEmail({
     to: recipient,
     name: "Friedman & Singhal",
-    subject: "A new wedding RSVP",
+    subject: details ? "New wedding guest details" : "A new wedding RSVP",
     body:
       "A little wedding update\n\n" +
+      (details ? "Early availability (not a formal RSVP).\n\n" : "") +
       text +
       "\n\nWith love,\nFriedman & Singhal",
     htmlBody:
-      '<!doctype html><html><body style="margin:0;background:#faf7ee;padding:28px 16px;font:16px Arial,sans-serif"><main style="max-width:520px;margin:auto;background:#fffaf1;border:1px solid #d9d0bd;padding:28px"><p style="color:#626a46;font-size:12px;letter-spacing:2px">FRIEDMAN &amp; SINGHAL</p><h1 style="font:32px Georgia,serif;color:#542735">A little wedding update</h1><p style="color:#5d544a">Someone has replied to our invitation.</p><table role="presentation" style="width:100%;border-collapse:collapse">' +
+      '<!doctype html><html><body style="margin:0;background:#faf7ee;padding:28px 16px;font:16px Arial,sans-serif"><main style="max-width:520px;margin:auto;background:#fffaf1;border:1px solid #d9d0bd;padding:28px"><p style="color:#626a46;font-size:12px;letter-spacing:2px">FRIEDMAN &amp; SINGHAL</p><h1 style="font:32px Georgia,serif;color:#542735">A little wedding update</h1><p style="color:#5d544a">' +
+      (details
+        ? "Someone shared their guest details and early availability. This is not a formal RSVP."
+        : "Someone has replied to our invitation.") +
+      '</p><table role="presentation" style="width:100%;border-collapse:collapse">' +
       cards +
       '</table><p style="color:#626a46;margin-top:24px">With love,<br>Friedman &amp; Singhal</p></main></body></html>',
   });
@@ -480,14 +656,14 @@ function handleReply_(input, saving) {
       if (
         current.requestId === input.requestId &&
         input.etag === etag_(key, current.revision - 1) &&
-        JSON.stringify(validatedReply_(input.reply, current.reply.contact)) ===
+        JSON.stringify(validatedReply_(input.reply, current.reply)) ===
           JSON.stringify(current.reply)
       ) {
         return { status: 200, reply: current.reply, etag };
       }
       invalid_(412, "Your saved reply changed. Load it before saving again.");
     }
-    const reply = validatedReply_(input.reply, current.reply?.contact);
+    const reply = validatedReply_(input.reply, current.reply);
     const revision = current.revision + 1;
     const row = appendRevision_(
       sheet,

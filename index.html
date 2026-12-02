@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-response-mode="details">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Johanne &amp; Adi · You’re invited">
     <meta
       property="og:description"
-      content="Celebrate the marriage of Johanne and Adi at Mabee Farm in New York on September 4, 2027. Plan your stay and RSVP."
+      content="Celebrate the marriage of Johanne and Adi at Mabee Farm in New York on September 4, 2027. Plan your stay and find guest information."
     >
     <meta property="og:url" content="https://friedmanandsinghal.com/">
     <meta
@@ -119,7 +119,9 @@
           ><a href="#story">Our story</a>
         </nav>
         <button class="header-rsvp" type="button" data-open-rsvp>
-          RSVP <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
+          <span data-response-stage="details">Share details</span>
+          <span data-response-stage="rsvp">RSVP</span>
+          <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
         </button>
         <button
           class="menu-toggle"
@@ -508,7 +510,21 @@
               occasion. Choose shoes that feel steady on grass.
             </p>
           </details>
-          <details>
+          <details data-response-stage="details">
+            <summary>
+              What details should I share?<span class="summary-chevron"></span>
+            </summary>
+            <p>
+              Your contact details, mailing address, and an early idea of
+              whether you can join us. If you can, let us know whether you’d
+              need a hotel room. You can return here to update your details.
+            </p>
+            <button class="text-link" type="button" data-open-rsvp>
+              Share your details
+              <svg aria-hidden="true" class="icon"><use href="#i-arrow" /></svg>
+            </button>
+          </details>
+          <details data-response-stage="rsvp">
             <summary>
               When should I reply?<span class="summary-chevron"></span>
             </summary>
@@ -522,7 +538,7 @@
               <svg aria-hidden="true" class="icon"><use href="#i-arrow" /></svg>
             </button>
           </details>
-          <details>
+          <details data-response-stage="rsvp">
             <summary>
               Can you accommodate dietary needs?<span
                 class="summary-chevron"
@@ -551,11 +567,21 @@
       </section>
       <section class="reply-section" aria-labelledby="reply-title">
         <svg aria-hidden="true" class="fleur"><use href="#i-fleur" /></svg>
-        <h2 id="reply-title">Will you join us?</h2>
-        <p>Kindly reply by <mark>July 15, 2027</mark>.</p>
+        <h2 id="reply-title">
+          <span data-response-stage="details">Let’s keep in touch</span>
+          <span data-response-stage="rsvp">Will you join us?</span>
+        </h2>
+        <p data-response-stage="details">
+          Share your details and help us plan. We’ll ask for your RSVP closer to
+          the celebration.
+        </p>
+        <p data-response-stage="rsvp">
+          Kindly reply by <mark>July 15, 2027</mark>.
+        </p>
         <button class="primary-button" type="button" data-open-rsvp>
-          <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>Send
-          or edit your RSVP
+          <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
+          <span data-response-stage="details">Share your details</span>
+          <span data-response-stage="rsvp">Send or edit your RSVP</span>
         </button>
       </section>
     </main>
@@ -600,16 +626,18 @@
             >
           </p>
           <button class="primary-button" data-invitation-rsvp type="button">
-            <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg
-            >Kindly RSVP
+            <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
+            <span data-response-stage="details">Share your details</span>
+            <span data-response-stage="rsvp">Kindly RSVP</span>
           </button>
         </div>
       </div>
     </dialog>
     <noscript
       ><div class="noscript">
-        Enable JavaScript to open the invitation, explore the guide, and save
-        your RSVP.
+        Enable JavaScript to open the invitation, explore the guide, and
+        <span data-response-stage="details">share your details.</span>
+        <span data-response-stage="rsvp">save your RSVP.</span>
       </div></noscript
     >
   </body>

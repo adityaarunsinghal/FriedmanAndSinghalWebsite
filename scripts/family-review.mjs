@@ -33,7 +33,7 @@ const styleTag = /<link\b[^>]*\bhref="(\/assets\/[\w.-]+\.css)"[^>]*>/g;
 if (!html.match(scriptTag) || !html.match(styleTag))
   throw new Error("Build the website before creating the family copy.");
 html = html
-  .replace('<html lang="en">', '<html lang="en" data-family-review="offline">')
+  .replace(/<html\b/, '<html data-family-review="offline"')
   .replace(
     scriptTag,
     (_, path) =>

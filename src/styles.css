@@ -1605,6 +1605,12 @@ mark em {
   }
 }
 
+/* One page-level switch restores the formal RSVP copy when it is time. */
+html:not([data-response-mode="rsvp"]) [data-response-stage="rsvp"],
+html[data-response-mode="rsvp"] [data-response-stage="details"] {
+  display: none;
+}
+
 /* Print the guest itinerary and FAQ from the same copy as the invitation. */
 @media print {
   @page {

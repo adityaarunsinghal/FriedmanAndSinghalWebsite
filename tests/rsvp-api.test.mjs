@@ -321,6 +321,120 @@ describe("local RSVP API through the Vite development and preview servers", () =
     );
   });
 
+  test("preserves hidden details and hotel choices across modes and cached clients", async () => {
+    const session = await load(devUrl);
+    assert.equal((await save(devUrl, session, reply)).status, 200);
+    let current = await load(previewUrl, session.cookie);
+    const details = {
+      stage: "details",
+      guests: [
+        { name: "Test guest", attendance: "declining", hotelNeeded: "yes" },
+        { name: "Second guest", attendance: "unsure", hotelNeeded: "no" },
+        { name: "Third guest", attendance: "attending", hotelNeeded: "unsure" },
+      ],
+    };
+    assert.equal((await save(devUrl, current, details)).status, 200);
+    const saved = await load(previewUrl, session.cookie);
+    assert.equal(saved.reply.stage, "details");
+    assert.equal(saved.reply.guests[0].dietaryNotes, "Test notes");
+    assert.equal(saved.reply.guests[0].meal, "no-preference");
+    assert.equal(saved.reply.guests[1].dietaryNotes, "");
+    assert.equal(saved.reply.guests[2].dietaryNotes, "");
+    assert.deepEqual(
+      saved.reply.guests.map((guest) => guest.hotelNeeded),
+      ["yes", "no", "unsure"],
+    );
+    assert.deepEqual(saved.reply.contact, reply.contact);
+    assert.equal((await save(devUrl, current, details)).status, 412);
+    current = saved;
+    // An older form reorders the household and omits stage/hotel. Match names,
+    // never positions. Missing stage must not promote early availability to
+    // formal RSVPs when a cached older form edits a details-mode response.
+    const legacy = {
+      guests: current.reply.guests.toReversed().map(({ name }) => ({
+        name,
+        attendance: "attending",
+        dietaryNotes: "",
+      })),
+    };
+    assert.equal((await save(devUrl, current, legacy)).status, 200);
+    current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.stage, "details");
+    assert.deepEqual(
+      current.reply.guests.map((guest) => guest.hotelNeeded),
+      ["unsure", "no", "yes"],
+    );
+    // An explicit formal stage, unlike an omitted one, switches the contract.
+    assert.equal(
+      (await save(devUrl, current, { ...legacy, stage: "rsvp" })).status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.stage, "rsvp");
+    // Ambiguous duplicate names cannot inherit someone else's hotel answer.
+    const duplicates = {
+      stage: "details",
+      guests: [
+        { name: "Test guest", attendance: "attending" },
+        { name: "Test guest", attendance: "unsure" },
+      ],
+    };
+    assert.equal((await save(devUrl, current, duplicates)).status, 200);
+    current = await load(devUrl, session.cookie);
+    assert.ok(
+      current.reply.guests.every((guest) => guest.hotelNeeded === undefined),
+    );
+    assert.deepEqual(
+      readHistory(root, session.cookie).map((entry) => entry.reply.stage),
+      [undefined, "details", "details", "rsvp", "details"],
+    );
+  });
+
+  test("validates details fields strictly and keeps RSVP validation unchanged", async () => {
+    const session = await load(devUrl);
+    const guest = {
+      name: "Details guest",
+      attendance: "unsure",
+      hotelNeeded: "unsure",
+      dietaryNotes: "",
+    };
+    const details = { stage: "details", guests: [guest] };
+    assert.equal(
+      (await save(devUrl, session, { guests: [guest] })).status,
+      400,
+    );
+    assert.equal((await save(devUrl, session, details)).status, 200);
+    const current = await load(devUrl, session.cookie);
+    for (const invalid of [
+      { ...details, stage: "unknown" },
+      { ...details, stage: null },
+      { ...details, stage: "rsvp" },
+      ...[
+        { attendance: "unknown" },
+        { hotelNeeded: null },
+        { hotelNeeded: true },
+        { hotelNeeded: "maybe" },
+        { meal: "unknown" },
+        { dietaryNotes: 42 },
+        { dietaryNotes: "x".repeat(501) },
+        { name: 42 },
+      ].map((changes) => ({
+        ...details,
+        guests: [{ ...guest, ...changes }],
+      })),
+      {
+        stage: "rsvp",
+        guests: [
+          { ...guest, attendance: "declining", dietaryNotes: "Saved allergy" },
+        ],
+      },
+    ]) {
+      assert.equal((await save(devUrl, current, invalid)).status, 400);
+    }
+    assert.deepEqual(await load(devUrl, session.cookie), current);
+    assert.equal(readHistory(root, session.cookie).length, 1);
+  });
+
   test("refuses cross-origin access and keeps private files out of both servers", async () => {
     const session = await load(devUrl);
     for (const url of [devUrl, previewUrl]) {

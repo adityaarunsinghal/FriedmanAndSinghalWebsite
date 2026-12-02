@@ -203,13 +203,35 @@ function validateContact(contact, saved = emptyContact) {
   return { email, phone, mailingAddress };
 }
 
-function validateReply(body, savedContact) {
+function validateReply(body, savedReply) {
   const guests = body?.reply?.guests;
   if (!Array.isArray(guests) || guests.length < 1 || guests.length > 12) {
     throw new RequestError(400, "Include between 1 and 12 guests.");
   }
+  const stage =
+    body.reply.stage === undefined && savedReply?.stage === "details"
+      ? "details"
+      : body.reply.stage;
+  if (stage !== undefined && stage !== "details" && stage !== "rsvp") {
+    throw new RequestError(400, "Choose a valid reply stage.");
+  }
+  const details = stage === "details";
+  const nameKey = (guest) =>
+    typeof guest?.name === "string"
+      ? guest.name.trim().toLocaleLowerCase()
+      : undefined;
+  const previousGuest = (name) => {
+    const matches = (savedReply?.guests || []).filter(
+      (guest) => nameKey(guest) === name,
+    );
+    return matches.length === 1 &&
+      guests.filter((guest) => nameKey(guest) === name).length === 1
+      ? matches[0]
+      : undefined;
+  };
   return {
-    contact: validateContact(body.reply.contact, savedContact),
+    ...(stage === undefined ? {} : { stage }),
+    contact: validateContact(body.reply.contact, savedReply?.contact),
     guests: guests.map((guest, index) => {
       const label = `Guest ${index + 1}`;
       const name = typeof guest?.name === "string" ? guest.name.trim() : "";
@@ -219,9 +241,32 @@ function validateReply(body, savedContact) {
           `${label} needs a name of 1 to 100 characters.`,
         );
       }
-      const { attendance, meal, dietaryNotes } = guest;
-      if (attendance !== "attending" && attendance !== "declining") {
+      const saved = previousGuest(name.toLocaleLowerCase());
+      const { attendance } = guest;
+      const meal =
+        guest.meal === undefined && details
+          ? (saved?.meal ?? "no-preference")
+          : guest.meal;
+      const dietaryNotes =
+        guest.dietaryNotes === undefined && details
+          ? (saved?.dietaryNotes ?? "")
+          : guest.dietaryNotes;
+      const hotelNeeded =
+        guest.hotelNeeded === undefined
+          ? saved?.hotelNeeded
+          : guest.hotelNeeded;
+      if (
+        attendance !== "attending" &&
+        attendance !== "declining" &&
+        !(details && attendance === "unsure")
+      ) {
         throw new RequestError(400, `Choose attendance for ${label}.`);
+      }
+      if (
+        hotelNeeded !== undefined &&
+        !["yes", "no", "unsure"].includes(hotelNeeded)
+      ) {
+        throw new RequestError(400, `Check the hotel preference for ${label}.`);
       }
       if (
         (meal !== undefined && !allowedMeals.has(meal)) ||
@@ -231,6 +276,7 @@ function validateReply(body, savedContact) {
         throw new RequestError(400, `Check the dietary details for ${label}.`);
       }
       if (
+        !details &&
         attendance === "declining" &&
         ((meal !== undefined && meal !== "no-preference") ||
           dietaryNotes !== "")
@@ -238,7 +284,13 @@ function validateReply(body, savedContact) {
         throw new RequestError(400, `Clear the dietary details for ${label}.`);
       }
       // Cached versions of the form still read and submit this field.
-      return { name, attendance, meal: meal ?? "no-preference", dietaryNotes };
+      return {
+        name,
+        attendance,
+        meal: meal ?? "no-preference",
+        dietaryNotes,
+        ...(hotelNeeded === undefined ? {} : { hotelNeeded }),
+      };
     }),
   };
 }
@@ -276,10 +328,7 @@ async function handleReply(req, res, getStore) {
       "Your saved reply changed. Load it before saving again.",
     );
   if (expected !== tag(key, revision)) throw conflict();
-  const reply = validateReply(
-    body,
-    row ? JSON.parse(row.reply).contact : undefined,
-  );
+  const reply = validateReply(body, row ? JSON.parse(row.reply) : undefined);
   const json = JSON.stringify(reply);
   // Compare again in the write itself: dev and preview can share a database.
   const result =

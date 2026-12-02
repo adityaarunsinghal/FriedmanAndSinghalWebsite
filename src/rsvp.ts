@@ -2,11 +2,14 @@ import "./rsvp.css";
 import { replyCache } from "./rsvp-cache";
 import { hostedRsvp } from "./rsvp-transport";
 
-type Attendance = "attending" | "declining";
+type ResponseMode = "details" | "rsvp";
+type Attendance = "attending" | "declining" | "unsure";
+type HotelNeeded = "yes" | "no" | "unsure";
 
 type Guest = {
   name: string;
   attendance: Attendance;
+  hotelNeeded?: HotelNeeded;
   dietaryNotes: string;
   // Retain the original choice when editing a reply from the old menu.
   meal?: "no-preference" | "vegetarian" | "vegan";
@@ -18,14 +21,20 @@ type Contact = {
   mailingAddress: string;
 };
 
-type Reply = { guests: Guest[]; contact: Contact };
+type Reply = { stage?: ResponseMode; guests: Guest[]; contact: Contact };
 
-function isGuest(value: unknown): value is Guest {
+function isGuest(value: unknown, stage: ResponseMode): value is Guest {
   if (!value || typeof value !== "object") return false;
   const guest = value as Partial<Guest>;
   return (
     typeof guest.name === "string" &&
-    (guest.attendance === "attending" || guest.attendance === "declining") &&
+    (guest.attendance === "attending" ||
+      guest.attendance === "declining" ||
+      (stage === "details" && guest.attendance === "unsure")) &&
+    (guest.hotelNeeded === undefined ||
+      guest.hotelNeeded === "yes" ||
+      guest.hotelNeeded === "no" ||
+      guest.hotelNeeded === "unsure") &&
     typeof guest.dietaryNotes === "string"
   );
 }
@@ -48,9 +57,14 @@ async function readResult(response: Response) {
     !etag ||
     (reply !== null &&
       (!Array.isArray(reply?.guests) ||
+        (reply.stage !== undefined &&
+          reply.stage !== "details" &&
+          reply.stage !== "rsvp") ||
         reply.guests.length < 1 ||
         reply.guests.length > 12 ||
-        !reply.guests.every(isGuest) ||
+        !reply.guests.every((guest: unknown) =>
+          isGuest(guest, reply.stage ?? "rsvp"),
+        ) ||
         !isContact(reply.contact)))
   ) {
     throw new Error("Invalid reply");
@@ -63,6 +77,10 @@ function rsvpMode() {
     document.documentElement.dataset.familyReview === "offline";
   const responderUrl = import.meta.env.VITE_RSVP_URL?.trim();
   return {
+    responseMode:
+      document.documentElement.dataset.responseMode === "details"
+        ? ("details" as const)
+        : ("rsvp" as const),
     familyCopy,
     responderUrl,
     offlineReview:
@@ -97,7 +115,7 @@ function createService(responderUrl?: string) {
     void hosted.sessionOnly.then((sessionOnly) => {
       if (sessionOnly) {
         service.editInstructions =
-          "Your browser has disabled storage. Keep this page open to edit your reply.";
+          "Your browser has disabled storage. Keep this page open to make changes.";
       }
     });
   }
@@ -136,7 +154,13 @@ function element<T extends HTMLElement>(parent: ParentNode, selector: string) {
   return match;
 }
 
-function guestFields(id: number, guest?: Guest) {
+function guestFields(
+  id: number,
+  mode: ResponseMode,
+  guest?: Guest,
+  needsFormalAttendance = false,
+) {
+  const detailsMode = mode === "details";
   const card = document.createElement("fieldset");
   card.className = "rsvp-guest";
   card.innerHTML = `
@@ -146,10 +170,20 @@ function guestFields(id: number, guest?: Guest) {
       <input type="text" class="rsvp-name" autocomplete="section-guest${id} name" required maxlength="100" />
     </label>
     <fieldset class="rsvp-attendance">
-      <legend>Will you attend?</legend>
+      <legend>${detailsMode ? "Do you think you can make it?" : "Will you attend?"}</legend>
       <div class="rsvp-choices">
-        <label><input type="radio" name="attendance-${id}" value="attending" required /> Joyfully accept</label>
-        <label><input type="radio" name="attendance-${id}" value="declining" required /> Regretfully decline</label>
+        <label><input type="radio" name="attendance-${id}" value="attending" required /> ${detailsMode ? "Yes" : "Joyfully accept"}</label>
+        ${detailsMode ? `<label><input type="radio" name="attendance-${id}" value="unsure" required /> Not sure yet</label>` : ""}
+        <label><input type="radio" name="attendance-${id}" value="declining" required /> ${detailsMode ? "No" : "Regretfully decline"}</label>
+      </div>
+    </fieldset>
+    <fieldset class="rsvp-hotel" aria-describedby="hotel-help-${id}" hidden disabled>
+      <legend>Would you need a hotel room?</legend>
+      <p id="hotel-help-${id}">This helps us plan our room block.</p>
+      <div class="rsvp-choices">
+        <label><input type="radio" name="hotel-${id}" value="yes" required /> Yes</label>
+        <label><input type="radio" name="hotel-${id}" value="unsure" required /> Not sure yet</label>
+        <label><input type="radio" name="hotel-${id}" value="no" required /> No</label>
       </div>
     </fieldset>
     <fieldset class="rsvp-food" aria-label="Dietary needs" hidden disabled>
@@ -160,23 +194,38 @@ function guestFields(id: number, guest?: Guest) {
 
   const name = element<HTMLInputElement>(card, ".rsvp-name");
   const food = element<HTMLFieldSetElement>(card, ".rsvp-food");
-  const attending = element<HTMLInputElement>(card, '[value="attending"]');
-  const declining = element<HTMLInputElement>(card, '[value="declining"]');
+  const attendance = element<HTMLFieldSetElement>(card, ".rsvp-attendance");
+  const hotel = element<HTMLFieldSetElement>(card, ".rsvp-hotel");
+  const attending = element<HTMLInputElement>(
+    attendance,
+    '[value="attending"]',
+  );
   const notes = element<HTMLTextAreaElement>(food, "textarea");
+  let hasHotelPreference = guest?.hotelNeeded !== undefined;
 
   if (guest) {
     name.value = guest.name;
-    attending.checked = guest.attendance === "attending";
-    declining.checked = guest.attendance === "declining";
+    const savedAttendance = attendance.querySelector<HTMLInputElement>(
+      `[value="${guest.attendance}"]`,
+    );
+    // Every early planning answer needs a fresh choice when formal RSVPs open.
+    if (savedAttendance && !needsFormalAttendance)
+      savedAttendance.checked = true;
     notes.value = guest.dietaryNotes;
   }
+  element<HTMLInputElement>(
+    hotel,
+    `[value="${guest?.hotelNeeded ?? "unsure"}"]`,
+  ).checked = true;
   function syncAttendance() {
-    food.hidden = !attending.checked;
+    food.hidden = detailsMode || !attending.checked;
     food.disabled = food.hidden;
+    hotel.hidden = !attending.checked;
+    hotel.disabled = hotel.hidden;
+    if (attending.checked) hasHotelPreference = true;
   }
   syncAttendance();
-  attending.addEventListener("change", syncAttendance);
-  declining.addEventListener("change", syncAttendance);
+  attendance.addEventListener("change", syncAttendance);
   name.addEventListener("input", () => {
     name.setCustomValidity(
       name.value && !name.value.trim() ? "Please enter the guest’s name." : "",
@@ -187,36 +236,52 @@ function guestFields(id: number, guest?: Guest) {
     card,
     name,
     value(): Guest {
+      const selected =
+        attendance.querySelector<HTMLInputElement>("input:checked");
+      if (!selected) throw new Error("Attendance is required");
       return {
         name: name.value.trim(),
-        attendance: attending.checked ? "attending" : "declining",
-        ...(guest?.meal && attending.checked ? { meal: guest.meal } : {}),
-        dietaryNotes: attending.checked ? notes.value.trim() : "",
+        attendance: selected.value as Attendance,
+        ...(hasHotelPreference
+          ? {
+              hotelNeeded: element<HTMLInputElement>(hotel, "input:checked")
+                .value as HotelNeeded,
+            }
+          : {}),
+        ...(guest?.meal && (detailsMode || attending.checked)
+          ? { meal: guest.meal }
+          : {}),
+        // Hidden fields retain human-entered preferences for a later RSVP.
+        dietaryNotes:
+          detailsMode || attending.checked ? notes.value.trim() : "",
       };
     },
   };
 }
 
 export function showRsvp(opener: HTMLElement) {
-  const { familyCopy, offlineReview } = rsvpMode();
+  const { familyCopy, offlineReview, responseMode } = rsvpMode();
+  const detailsMode = responseMode === "details";
+  const saveLabel = detailsMode ? "Save details" : "Save RSVP";
+  const subject = detailsMode ? "details" : "reply";
   const dialog = document.createElement("dialog");
   dialog.className = "rsvp-dialog";
   dialog.setAttribute("aria-labelledby", "rsvp-title");
   dialog.innerHTML = `
     <div class="rsvp-sheet">
-      <button type="button" class="rsvp-close" aria-label="Close RSVP">
+      <button type="button" class="rsvp-close" aria-label="Close ${detailsMode ? "details form" : "RSVP"}">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
       </button>
-      <h2 id="rsvp-title" tabindex="-1" autofocus>Your RSVP</h2>
+      <h2 id="rsvp-title" tabindex="-1" autofocus>${detailsMode ? "Share your details" : "Your RSVP"}</h2>
       <p class="rsvp-intro" role="status"></p>
       <button type="button" class="rsvp-primary rsvp-retry" hidden>Try again</button>
       <form hidden>
-        <fieldset class="rsvp-editor" aria-label="Your reply">
+        <fieldset class="rsvp-editor" aria-label="Your ${subject}">
           <div class="rsvp-cards"></div>
           <button type="button" class="rsvp-text-action rsvp-add">Add another invited guest</button>
           <fieldset class="rsvp-contact">
             <legend>Household contact details <small>(optional)</small></legend>
-            <p>Share one set of contact details for everyone on this reply.</p>
+            <p>Share one set of contact details for your household.</p>
             <label class="rsvp-field"><span>Email address</span>
               <input name="email" type="email" autocomplete="section-household email" maxlength="254" />
             </label>
@@ -229,10 +294,10 @@ export function showRsvp(opener: HTMLElement) {
           </fieldset>
         </fieldset>
         <p class="rsvp-error" role="alert" hidden></p>
-        <button type="button" class="rsvp-text-action rsvp-reload" hidden>Replace my edits with the saved reply</button>
+        <button type="button" class="rsvp-text-action rsvp-reload" hidden>Replace my edits with the saved ${subject}</button>
         <div class="rsvp-footer">
-          <p class="rsvp-preview-note">This local preview saves your reply without sending email. Return in this browser to edit it.</p>
-          <button type="submit" class="rsvp-primary rsvp-save">Save RSVP</button>
+          <p class="rsvp-preview-note">This local preview saves your ${subject} without sending email. Return in this browser to make changes.</p>
+          <button type="submit" class="rsvp-primary rsvp-save">${saveLabel}</button>
         </div>
       </form>
       <div class="rsvp-confirmation" hidden>
@@ -288,8 +353,13 @@ export function showRsvp(opener: HTMLElement) {
     });
     add.hidden = rows.length >= 12;
   }
-  function addRow(guest?: Guest) {
-    const row = guestFields(++nextId, guest);
+  function addRow(guest?: Guest, needsFormalAttendance = false) {
+    const row = guestFields(
+      ++nextId,
+      responseMode,
+      guest,
+      needsFormalAttendance,
+    );
     rows.push(row);
     cards.append(row.card);
     element(row.card, ".rsvp-remove").addEventListener("click", () => {
@@ -309,7 +379,8 @@ export function showRsvp(opener: HTMLElement) {
     rows.length = 0;
     cards.replaceChildren();
     if (reply) {
-      for (const guest of reply.guests) addRow(guest);
+      for (const guest of reply.guests)
+        addRow(guest, responseMode === "rsvp" && reply.stage === "details");
     } else {
       addRow();
     }
@@ -322,20 +393,35 @@ export function showRsvp(opener: HTMLElement) {
     error.hidden = true;
     reload.hidden = true;
     save.disabled = false;
-    save.textContent = isEditing ? "Save changes" : "Save RSVP";
-    title.textContent = isEditing ? "Update your RSVP" : "Your RSVP";
-    intro.textContent = isEditing
-      ? "You can update your household’s reply here. All food will be vegan."
-      : "Please reply for each guest named on your invitation. All food will be vegan.";
-    const foodNote = document
-      .querySelector("[data-food-note]")
-      ?.cloneNode(true);
-    if (foodNote) intro.append(" ", foodNote);
+    save.textContent = detailsMode
+      ? saveLabel
+      : isEditing
+        ? "Save changes"
+        : saveLabel;
+    title.textContent = detailsMode
+      ? isEditing
+        ? "Update your details"
+        : "Share your details"
+      : isEditing
+        ? "Update your RSVP"
+        : "Your RSVP";
+    intro.textContent = detailsMode
+      ? "Help us plan by sharing your contact details and whether you think you can join us. We’ll ask for your RSVP closer to the celebration."
+      : isEditing
+        ? "You can update your household’s reply here. All food will be vegan."
+        : "Please reply for each guest named on your invitation. All food will be vegan.";
+    if (!detailsMode) {
+      const foodNote = document
+        .querySelector("[data-food-note]")
+        ?.cloneNode(true);
+      if (foodNote) intro.append(" ", foodNote);
+    }
     dialog.scrollTop = 0;
   }
   function showConflict() {
-    error.textContent =
-      "A newer reply was saved in another tab. Load it to continue editing.";
+    error.textContent = detailsMode
+      ? "Newer details were saved in another tab. Load them to continue editing."
+      : "A newer reply was saved in another tab. Load it to continue editing.";
     error.hidden = false;
     reload.hidden = false;
     save.disabled = true;
@@ -349,7 +435,10 @@ export function showRsvp(opener: HTMLElement) {
       retry.hidden = true;
       reload.disabled = true;
       editor.disabled = replacing;
-      if (!replacing) intro.textContent = "Opening your reply card…";
+      if (!replacing)
+        intro.textContent = detailsMode
+          ? "Opening your details…"
+          : "Opening your reply card…";
     }
     try {
       const result = await service.cache.refresh();
@@ -377,11 +466,11 @@ export function showRsvp(opener: HTMLElement) {
       if (lifetime.signal.aborted || started !== viewGeneration || background)
         return;
       if (replacing) {
-        error.textContent =
-          "The saved reply couldn’t be loaded. Your edits are still here. Please try again.";
+        error.textContent = `Your saved ${subject} couldn’t be loaded. Your edits are still here. Please try again.`;
       } else {
-        intro.textContent =
-          "Your reply card couldn’t be opened. Please try again.";
+        intro.textContent = detailsMode
+          ? "Your details couldn’t be opened. Please try again."
+          : "Your reply card couldn’t be opened. Please try again.";
         retry.hidden = false;
       }
     } finally {
@@ -399,10 +488,34 @@ export function showRsvp(opener: HTMLElement) {
       const name = document.createElement("strong");
       name.textContent = guest.name;
       const details = document.createElement("span");
-      details.textContent =
-        guest.attendance === "attending" ? "Attending" : "Regretfully declines";
+      details.textContent = detailsMode
+        ? guest.attendance === "attending"
+          ? "Thinks they can make it"
+          : guest.attendance === "unsure"
+            ? "Not sure yet"
+            : "Doesn’t think they can make it"
+        : guest.attendance === "attending"
+          ? "Attending"
+          : guest.attendance === "unsure"
+            ? "RSVP not yet confirmed"
+            : "Regretfully declines";
       entry.append(name, details);
-      if (guest.attendance === "attending" && guest.dietaryNotes) {
+      if (guest.attendance === "attending" && guest.hotelNeeded) {
+        const hotel = document.createElement("span");
+        hotel.textContent = `Hotel room: ${
+          guest.hotelNeeded === "yes"
+            ? "Yes"
+            : guest.hotelNeeded === "no"
+              ? "No"
+              : "Not sure yet"
+        }`;
+        entry.append(hotel);
+      }
+      if (
+        !detailsMode &&
+        guest.attendance === "attending" &&
+        guest.dietaryNotes
+      ) {
         const note = document.createElement("span");
         note.textContent = guest.dietaryNotes;
         entry.append(note);
@@ -425,10 +538,16 @@ export function showRsvp(opener: HTMLElement) {
       list.append(term, detail);
     }
     contactSummary.hidden = !list.childElementCount;
-    title.textContent = "Your reply is saved";
-    intro.textContent = hosted
-      ? `Thank you for replying. ${service?.editInstructions}`
-      : "Thank you for replying. Your RSVP is saved in this local preview. You can return in this browser to update it.";
+    title.textContent = detailsMode
+      ? "Your details are saved"
+      : "Your reply is saved";
+    intro.textContent = detailsMode
+      ? hosted
+        ? `Thank you for sharing your details. We’ll ask for your RSVP closer to the celebration. ${service?.editInstructions}`
+        : "Thank you for sharing your details. They’re saved in this local preview. You can return in this browser to update them."
+      : hosted
+        ? `Thank you for replying. ${service?.editInstructions}`
+        : "Thank you for replying. Your RSVP is saved in this local preview. You can return in this browser to update it.";
     form.hidden = true;
     confirmation.hidden = false;
     dialog.scrollTop = 0;
@@ -442,7 +561,9 @@ export function showRsvp(opener: HTMLElement) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (offlineReview || saving || !reload.hidden) return;
+    if (!form.reportValidity()) return;
     const reply: Reply = {
+      stage: responseMode,
       guests: rows.map((row) => row.value()),
       contact: {
         email: email.value.trim(),
@@ -476,8 +597,10 @@ export function showRsvp(opener: HTMLElement) {
       }
       if (response.status === 401) {
         error.textContent = hosted
-          ? "Reopen your reply card in this browser to restore your edit session."
-          : "Your browser needs its reply cookie to save changes. Allow cookies for this site, then reopen your reply card.";
+          ? `Reopen your ${subject} in this browser to restore your edit session.`
+          : detailsMode
+            ? "Your browser needs cookies to save changes. Allow cookies for this site, then reopen your details."
+            : "Your browser needs its reply cookie to save changes. Allow cookies for this site, then reopen your reply card.";
         error.hidden = false;
         return;
       }
@@ -486,7 +609,7 @@ export function showRsvp(opener: HTMLElement) {
         error.textContent =
           typeof result.error === "string"
             ? result.error
-            : "Please check your reply and try again.";
+            : `Please check your ${subject} and try again.`;
         error.hidden = false;
         return;
       }
@@ -504,7 +627,11 @@ export function showRsvp(opener: HTMLElement) {
       saving = false;
       close.disabled = false;
       save.disabled = !reload.hidden;
-      save.textContent = isEditing ? "Save changes" : "Save RSVP";
+      save.textContent = detailsMode
+        ? saveLabel
+        : isEditing
+          ? "Save changes"
+          : saveLabel;
     }
   });
   form.addEventListener("input", () => {
@@ -555,8 +682,10 @@ export function showRsvp(opener: HTMLElement) {
   if (offlineReview) {
     const note = element(form, ".rsvp-preview-note");
     note.textContent = familyCopy
-      ? "Family preview · Please use sample details. This copy does not store or send replies."
-      : "RSVPs open soon. You can preview the fields here. Replies are not being collected yet.";
+      ? `Family preview · Please use sample details. This copy does not store or send ${detailsMode ? "details" : "replies"}.`
+      : detailsMode
+        ? "Details collection opens soon. You can preview the fields here. Details are not being collected yet."
+        : "RSVPs open soon. You can preview the fields here. Replies are not being collected yet.";
     note.classList.add("rsvp-offline-note");
     intro.after(note);
     displayForm(null);
