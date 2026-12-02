@@ -1106,15 +1106,37 @@ test("Google RSVP revisions, isolation, browser origin and notification retry", 
   assert.equal(decliningBase.status, 200);
   assert.equal(decliningBase.reply.contact.address, undefined);
   assert.equal(decliningBase.reply.contact.email, "");
+  const countryOnly = {
+    country: "US",
+    street: "",
+    city: "",
+    region: "",
+    postalCode: "",
+  };
+  decliningBase = saveDeclining({
+    ...allDecline,
+    contact: { email: "", phone: "", mailingAddress: "", address: countryOnly },
+  });
+  assert.equal(decliningBase.status, 200);
+  assert.equal(decliningBase.reply.contact.address, undefined);
   for (const contact of [
     { email: "invalid" },
     { phone: "12" },
     { phone: "+44 CALL ME" },
     { address: { country: "US", street: "Incomplete address" } },
+    { address: { country: 123 } },
   ]) {
     assert.equal(saveDeclining({ ...allDecline, contact }).status, 400);
   }
   for (const attendance of ["attending", "unsure"]) {
+    assert.equal(
+      saveDeclining({
+        ...allDecline,
+        guests: [{ ...allDecline.guests[0], attendance }],
+        contact: { ...detailsReply.contact, address: countryOnly },
+      }).status,
+      400,
+    );
     assert.equal(
       saveDeclining({
         guests: [{ ...allDecline.guests[0], attendance }, allDecline.guests[1]],

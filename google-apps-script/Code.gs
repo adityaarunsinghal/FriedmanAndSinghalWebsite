@@ -282,7 +282,9 @@ function validatedContact_(value, saved, required = false, strict = required) {
     candidate &&
     typeof candidate === "object" &&
     !Array.isArray(candidate) &&
-    ["country", "street", "city", "region", "postalCode"].every(
+    (candidate.country === undefined ||
+      typeof candidate.country === "string") &&
+    ["street", "city", "region", "postalCode"].every(
       (key) =>
         candidate[key] === undefined ||
         (typeof candidate[key] === "string" && !candidate[key].trim()),

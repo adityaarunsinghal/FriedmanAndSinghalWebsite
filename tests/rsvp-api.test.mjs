@@ -813,11 +813,24 @@ describe("local RSVP API through the Vite development and preview servers", () =
       phone: "",
       mailingAddress: "",
     });
+    const countryOnly = { ...blankContact.address, country: "US" };
+    assert.equal(
+      (
+        await save(devUrl, current, {
+          ...allDecline,
+          contact: { ...blankContact, address: countryOnly },
+        })
+      ).status,
+      200,
+    );
+    current = await load(devUrl, session.cookie);
+    assert.equal(current.reply.contact.address, undefined);
     for (const contact of [
       { email: "invalid" },
       { phone: "12" },
       { phone: "+44 CALL ME" },
       { address: { country: "US", street: "Incomplete address" } },
+      { address: { country: 123 } },
     ]) {
       assert.equal(
         (await save(devUrl, current, { ...allDecline, contact })).status,
@@ -825,6 +838,16 @@ describe("local RSVP API through the Vite development and preview servers", () =
       );
     }
     for (const attendance of ["attending", "unsure"]) {
+      assert.equal(
+        (
+          await save(devUrl, current, {
+            ...allDecline,
+            guests: [{ ...allDecline.guests[0], attendance }],
+            contact: { ...detailsContact, address: countryOnly },
+          })
+        ).status,
+        400,
+      );
       assert.equal(
         (
           await save(devUrl, current, {

@@ -266,7 +266,6 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
   function addressRequired() {
     return (
       contactRequired ||
-      Boolean(country.value) ||
       Object.values(inputs).some(
         (input) =>
           addressParticipates(input) &&
