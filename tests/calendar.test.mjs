@@ -1,11 +1,15 @@
 import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { renderSiteView } from "../scripts/site-views.mjs";
 
 test("Google Calendar and the download share the same arrival event", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const html = renderSiteView(
+    readFileSync(new URL("../index.html", import.meta.url), "utf8"),
+    "private",
+  );
   const calendar = readFileSync(
-    new URL("../public/wedding-weekend.ics", import.meta.url),
+    new URL("../public/private/wedding-weekend.ics", import.meta.url),
     "utf8",
   ).replace(/\r?\n[ \t]/g, "");
   const field = (name) => {
@@ -42,6 +46,22 @@ test("Google Calendar and the download share the same arrival event", () => {
   );
   assert.match(
     html,
-    /id="calendar-download-link"[\s\S]*?href="\/wedding-weekend\.ics"/,
+    /id="calendar-download-link"[\s\S]*?href="\/private\/wedding-weekend\.ics"/,
   );
+});
+
+test("the tentative arrival time and calendars stay in the planning view", () => {
+  const source = readFileSync(
+    new URL("../index.html", import.meta.url),
+    "utf8",
+  );
+  const publicHtml = renderSiteView(source, "public");
+  assert.doesNotMatch(
+    publicHtml,
+    /4:00|200000Z|google-calendar-link|calendar-download-link|wedding-weekend\.ics/,
+  );
+  const privateHtml = renderSiteView(source, "private");
+  assert.match(privateHtml, /4:00/);
+  assert.match(privateHtml, /id="google-calendar-link"/);
+  assert.match(privateHtml, /id="calendar-download-link"/);
 });

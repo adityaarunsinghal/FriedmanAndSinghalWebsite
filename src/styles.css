@@ -758,19 +758,25 @@ h2 {
   height: 15px;
 }
 .calendar-options {
-  margin-top: 24px;
+  margin-top: 18px;
+}
+.calendar-options h4 {
+  font-size: 20px;
 }
 .calendar-links {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px 24px;
+  gap: 4px 20px;
 }
 .calendar-links .text-link {
   min-height: 44px;
   max-width: 100%;
+  font-size: 14px;
 }
 .calendar-links .icon {
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
 }
 .story-panel {

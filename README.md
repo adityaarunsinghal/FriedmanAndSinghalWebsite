@@ -38,16 +38,16 @@ Edit `scripts/social-preview.html` and run `bun run share-image` to regenerate i
 
 ## Current guest information
 
-Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. Guests should arrive by 4:00 p.m. The calendar contains one arrival event. The farm is offering an optional private tour of the historic Dutch homes. A shuttle will take guests from the hotel to the venue.
+Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotterdam Junction, NY 12150. The tentative 4:00 p.m. arrival time and its calendar event appear only in the planning view. The farm is offering an optional private tour of the historic Dutch homes. The planning view also retains the proposed shuttle from the hotel to the venue.
 
-The celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same 4:00 p.m. New York arrival reminder, without an assumed celebration end time. When changing event details, update both the Google link in `index.html` and `public/wedding-weekend.ics`; the calendar tests check that they agree.
+The planning celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same tentative 4:00 p.m. New York arrival reminder, without an assumed celebration end time. The public page omits both options until the arrival time is confirmed. When changing event details, update both the Google link in `index.html` and `public/private/wedding-weekend.ics`; the calendar tests check that they agree.
 
-The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. The public view omits these unfinished arrangements and keeps the confirmed venue, arrival time, optional tour, parking, gallery, and details form.
+The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The arrival time, exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. The public view omits these unfinished arrangements and keeps the confirmed venue, optional tour, parking, gallery, and details form.
 
 | Material                                                | Source                                           |
 | ------------------------------------------------------- | ------------------------------------------------ |
 | Invitation, venue, shuttle, hotel, highlights, and FAQs | `index.html`                                     |
-| Calendar arrival, 4:00 p.m. in New York                 | `public/wedding-weekend.ics`                     |
+| Tentative calendar arrival, 4:00 p.m. in New York       | `public/private/wedding-weekend.ics`             |
 | Invitation artwork and public sample album              | `public/art/`                                    |
 | Approved photographic album and dates                   | `public/album/`, `src/album.ts`                  |
 | Page interactions, album navigation and print styling   | `src/main.ts`, `src/styles.css`                  |
