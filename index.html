@@ -119,9 +119,8 @@
           ><a href="#story">Our story</a>
         </nav>
         <button class="header-rsvp" type="button" data-open-rsvp>
-          <span data-response-stage="details">Share details</span>
+          <span data-response-stage="details">Details</span>
           <span data-response-stage="rsvp">RSVP</span>
-          <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
         </button>
         <button
           class="menu-toggle"
@@ -288,7 +287,9 @@
                 explore the rooms of a Mohawk River homestead that dates back to
                 1705. The tour is entirely optional.
               </p>
-              <p class="planning-note">Tour time and meeting spot to come.</p>
+              <p class="planning-note" data-planning-only>
+                Tour time and meeting spot to come.
+              </p>
             </div>
             <div class="faqs venue-discovery">
               <details>
@@ -382,7 +383,7 @@
                 <use href="#i-pin" />
               </svg></a
             >
-            <div class="room-preview">
+            <div class="room-preview" data-planning-only>
               <h3>Hampton Inn Schenectady Downtown</h3>
               <p>
                 We have a <mark>40-room block</mark> for guests to book at the
@@ -409,9 +410,11 @@
                 </svg></a
               >
             </div>
-            <p>
+            <p data-planning-only>
               A shuttle will take guests from the hotel to Mabee Farm.
               <mark>Pickup time and meeting spot to come.</mark>
+            </p>
+            <p>
               If you prefer to drive yourself, there is ample parking at Mabee
               Farm.
             </p>
@@ -500,7 +503,7 @@
           <h2 id="questions-title">Good to know</h2>
         </div>
         <div class="faqs">
-          <details>
+          <details data-planning-only>
             <summary>
               What should I wear?<span class="summary-chevron"></span>
             </summary>
@@ -528,17 +531,21 @@
             <summary>
               When should I reply?<span class="summary-chevron"></span>
             </summary>
-            <p>
+            <p data-planning-only>
               Please reply by <mark>July 15, 2027</mark>. You can reopen your
               reply in this browser to update attendance, allergies, or contact
               details.
+            </p>
+            <p data-public-only>
+              You can reopen your reply in this browser to update attendance,
+              allergies, or contact details.
             </p>
             <button class="text-link" type="button" data-open-rsvp>
               Open my RSVP
               <svg aria-hidden="true" class="icon"><use href="#i-arrow" /></svg>
             </button>
           </details>
-          <details data-response-stage="rsvp">
+          <details data-response-stage="rsvp" data-planning-only>
             <summary>
               Can you accommodate dietary needs?<span
                 class="summary-chevron"
@@ -554,7 +561,16 @@
               attending guest in your RSVP. You can update those notes later.
             </p>
           </details>
-          <details>
+          <details data-response-stage="rsvp" data-public-only>
+            <summary>
+              Can I share dietary needs?<span class="summary-chevron"></span>
+            </summary>
+            <p>
+              Please include allergies or dietary needs for each attending guest
+              in your RSVP. You can update those notes later.
+            </p>
+          </details>
+          <details data-planning-only>
             <summary>
               What if it rains?<span class="summary-chevron"></span>
             </summary>
@@ -575,7 +591,7 @@
           Share your details and help us plan. We’ll ask for your RSVP closer to
           the celebration.
         </p>
-        <p data-response-stage="rsvp">
+        <p data-response-stage="rsvp" data-planning-only>
           Kindly reply by <mark>July 15, 2027</mark>.
         </p>
         <button class="primary-button" type="button" data-open-rsvp>

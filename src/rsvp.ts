@@ -405,12 +405,15 @@ export function showRsvp(opener: HTMLElement) {
       : isEditing
         ? "Update your RSVP"
         : "Your RSVP";
+    const planningView =
+      document.documentElement.dataset.siteView === "private";
     intro.textContent = detailsMode
       ? "Help us plan by sharing your contact details and whether you think you can join us. We’ll ask for your RSVP closer to the celebration."
       : isEditing
-        ? "You can update your household’s reply here. All food will be vegan."
-        : "Please reply for each guest named on your invitation. All food will be vegan.";
-    if (!detailsMode) {
+        ? "You can update your household’s reply here."
+        : "Please reply for each guest named on your invitation.";
+    if (!detailsMode && planningView) {
+      intro.append(" All food will be vegan.");
       const foodNote = document
         .querySelector("[data-food-note]")
         ?.cloneNode(true);

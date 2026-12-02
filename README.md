@@ -16,9 +16,17 @@ bun run preview --port 4173 --strictPort
 
 Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run dev`. Run `bun run format` to apply Biome formatting and fixes.
 
+## Public and planning views
+
+The main site shows confirmed guest information. The unlisted `/private/` route keeps the planning notes and yellow highlights. It is marked `noindex, nofollow` and has no link from the public page. It is not password-protected; anyone who knows the URL can open it.
+
+Both views come from the same `index.html` template. Mark unfinished sections with `data-planning-only` and public replacements with `data-public-only`. `scripts/site-views.mjs` removes the other view's content before serving or building it. A public build fails if a yellow `<mark>` survives, so a draft cannot accidentally become an unhighlighted public claim. To publish a confirmed detail, remove its planning-only marker and draft highlights. The `private/index.html` file is only a build entry point; edit the shared root template.
+
+The build emits `dist/index.html` and `dist/private/index.html`, with shared assets. Both routes use the same details form and existing household edit session.
+
 ## Share privately with family
 
-`bun run family-review` produces `family-review/Friedman and Singhal - Family Review.html`. Send that file for review. Open it in a browser to see the invitation, album and yellow annotations. It embeds the images, fonts and calendar. Google Maps and the farm-history link open their respective external sites when selected. The offline RSVP shows the fields for review and does not start a collection session or send a response.
+`bun run family-review` produces `family-review/Friedman and Singhal - Family Review.html` from the planning view. Send that file for review. Open it in a browser to see the invitation, album and yellow annotations. It embeds the images, fonts and calendar. Google Maps and the farm-history link open their respective external sites when selected. The offline form shows the fields for review and does not start a collection session or send a response.
 
 Print the invitation from the browser, or save it as a PDF, for relatives whose mail app previews an HTML attachment without running its interactions. The print layout uses the celebration details, hotel information and guest questions from the same site.
 
@@ -34,7 +42,7 @@ Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotte
 
 The celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same 4:00 p.m. New York arrival reminder, without an assumed celebration end time. When changing event details, update both the Google link in `index.html` and `public/wedding-weekend.ics`; the calendar tests check that they agree.
 
-The guest-facing copy uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open.
+The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. The public view omits these unfinished arrangements and keeps the confirmed venue, arrival time, optional tour, parking, gallery, and details form.
 
 | Material                                                | Source                                           |
 | ------------------------------------------------------- | ------------------------------------------------ |
@@ -56,7 +64,7 @@ The paper and floral composition drew on [Posy](https://www.rileygrey.com/design
 
 The page currently uses `data-response-mode="details"` on the `<html>` element in `index.html`. Guests share the same names, email, phone, and mailing address, plus early availability and hotel-room preferences. The availability choices are Yes, Not sure yet, and No; the hotel question appears only after Yes. These are planning estimates, not formal RSVPs. Dietary questions and the RSVP deadline are hidden, and previously saved dietary preferences are retained.
 
-To open formal RSVPs later, change that one attribute to `data-response-mode="rsvp"` and deploy. The page restores its RSVP labels, deadline, and dietary questions. A guest returning from the details phase must make a fresh attendance choice; tentative answers are never preselected as formal acceptance. Names, contact information, hotel preferences, and dietary notes carry forward. Check the retained deadline and catering copy before that future release.
+To open formal RSVPs later, change that one attribute to `data-response-mode="rsvp"` and deploy. The page restores its RSVP labels and dietary questions. A guest returning from the details phase must make a fresh attendance choice; tentative answers are never preselected as formal acceptance. Names, contact information, hotel preferences, and dietary notes carry forward. Confirm and publish the retained planning-view deadline and catering copy before that future release.
 
 Both phases use the same service, browser edit token, and append-only history. Snapshots record `stage`, with missing stage treated as the legacy RSVP format. Do not roll the service back to a version that cannot read details-stage responses. No existing responses or workbook rows need to be replaced to switch the page mode.
 

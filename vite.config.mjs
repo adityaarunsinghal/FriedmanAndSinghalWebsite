@@ -1,8 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { siteViews } from "./scripts/site-views.mjs";
 import { localRsvp } from "./server/rsvp.mjs";
 
 export default defineConfig({
   plugins: [
+    siteViews(),
     localRsvp(),
     {
       name: "public-rsvp-url",
@@ -16,6 +19,16 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        private: fileURLToPath(
+          new URL("./private/index.html", import.meta.url),
+        ),
+      },
+    },
+  },
   server: {
     host: "127.0.0.1",
     cors: false,

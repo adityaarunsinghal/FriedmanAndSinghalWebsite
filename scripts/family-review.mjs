@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
-// Embed public build assets only. The shareable file never reads the local RSVP store.
+// Embed the planning view's build assets only. Never read the local response store.
 const mimeTypes = {
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
@@ -26,7 +26,7 @@ function embedAssets(text) {
     return embedded.get(path);
   });
 }
-let html = readFileSync("dist/index.html", "utf8");
+let html = readFileSync("dist/private/index.html", "utf8");
 const scriptTag =
   /<script\b[^>]*\bsrc="(\/assets\/[\w.-]+\.js)"[^>]*><\/script>/g;
 const styleTag = /<link\b[^>]*\bhref="(\/assets\/[\w.-]+\.css)"[^>]*>/g;
