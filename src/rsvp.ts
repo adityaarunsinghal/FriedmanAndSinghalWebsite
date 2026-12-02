@@ -239,12 +239,10 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
   const inputs = { A: street, C: city, S: region, Z: postalCode };
   let useStructured = detailsMode;
   let loadedCountry = "";
-  for (const [code, rule] of Object.entries(addressRules).sort((a, b) =>
-    a[1].name.localeCompare(b[1].name),
-  )) {
+  for (const code of ["IN", "US", "DK"]) {
     const option = document.createElement("option");
     option.value = code;
-    option.textContent = rule.name;
+    option.textContent = addressRules[code]?.name ?? code;
     country.append(option);
   }
   function syncAddress() {
@@ -426,6 +424,17 @@ function contactFields(container: HTMLElement, detailsMode: boolean) {
       element(previous, ".rsvp-previous-value").textContent =
         contact?.mailingAddress ?? "";
       loadedCountry = contact?.address?.country ?? "";
+      // Preserve an existing address without expanding the choices for new ones.
+      country.querySelector("[data-saved-country]")?.remove();
+      if (loadedCountry && !["IN", "US", "DK"].includes(loadedCountry)) {
+        const savedOption = document.createElement("option");
+        savedOption.value = loadedCountry;
+        savedOption.textContent =
+          addressRules[loadedCountry]?.name ?? loadedCountry;
+        savedOption.hidden = true;
+        savedOption.dataset.savedCountry = "";
+        country.append(savedOption);
+      }
       country.value = loadedCountry;
       street.value =
         contact?.address?.street ??
