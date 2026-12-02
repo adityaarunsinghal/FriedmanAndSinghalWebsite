@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-response-mode="details">
+<html lang="en" data-response-mode="details" data-private-response-mode="rsvp">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -105,7 +105,7 @@
         />
       </symbol>
     </svg>
-    <header class="site-header" id="top">
+    <header class="site-header" id="top" data-planning-only>
       <div class="header-inner">
         <a
           class="brand"
@@ -138,9 +138,21 @@
       </nav>
     </header>
     <main id="main">
-      <section class="hero" id="invitation" aria-labelledby="couple-names">
+      <section
+        class="hero"
+        id="invitation"
+        aria-labelledby="couple-names"
+        data-public-labelledby="public-invitation-title"
+      >
         <div class="hero-inner layout-width">
-          <div class="hero-copy">
+          <h1
+            class="visually-hidden"
+            id="public-invitation-title"
+            data-public-only
+          >
+            Johanne and Adi’s marriage celebration
+          </h1>
+          <div class="hero-copy" data-planning-only>
             <p class="eyebrow hero-eyebrow">
               <span></span>Celebrating our marriage
             </p>
@@ -161,10 +173,10 @@
             </button>
           </div>
           <div class="still-life">
-            <div class="postmark" aria-hidden="true">
+            <div class="postmark" aria-hidden="true" data-planning-only>
               <span>MOHAWK VALLEY</span><b>04 SEP</b><small>NEW YORK</small>
             </div>
-            <div class="post-lines" aria-hidden="true"></div>
+            <div class="post-lines" aria-hidden="true" data-planning-only></div>
             <button
               class="stationery"
               type="button"
@@ -211,12 +223,25 @@
               height="37"
               alt=""
             >
-            <span class="paper-caption" aria-hidden="true"
+            <span class="paper-caption" aria-hidden="true" data-planning-only
               >With love, F &amp; S</span
             >
           </div>
+          <button
+            class="primary-button invite-open"
+            type="button"
+            data-open-invitation
+            data-public-only
+            aria-label="Click me to open the invitation"
+          >
+            Click me
+          </button>
         </div>
-        <div class="hero-rule layout-width" aria-hidden="true">
+        <div
+          class="hero-rule layout-width"
+          aria-hidden="true"
+          data-planning-only
+        >
           <span></span><svg aria-hidden="true"><use href="#i-fleur" /></svg
           ><span></span>
         </div>
@@ -225,6 +250,7 @@
         class="guide layout-width"
         id="guide"
         aria-labelledby="guide-title"
+        data-planning-only
       >
         <div class="section-heading">
           <h2 id="guide-title">The celebration guide</h2>
@@ -264,21 +290,18 @@
             <p class="eyebrow">Saturday, September 4, 2027</p>
             <h3>An evening at Mabee Farm</h3>
             <p class="panel-intro">
-              Mabee Farm Historic Site · Rotterdam Junction, New York
+              <a
+                class="venue-link"
+                href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
+                target="_blank"
+                rel="noopener"
+                >Mabee Farm Historic Site</a
+              >
+              · Rotterdam Junction, New York
             </p>
             <p class="arrival-note" data-planning-only>
               Please arrive by <strong><mark>4:00 p.m.</mark></strong>
             </p>
-            <a
-              class="text-link map-link"
-              href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
-              target="_blank"
-              rel="noopener"
-              >Open in Google Maps
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-pin" />
-              </svg></a
-            >
             <div class="tour-intro">
               <h4>A private tour for our guests</h4>
               <p>
@@ -371,19 +394,14 @@
             <p class="eyebrow">Rotterdam Junction, New York</p>
             <h3>Getting to Mabee Farm</h3>
             <p class="panel-intro">
-              Mabee Farm Historic Site<br>1100 Main Street, Rotterdam Junction,
-              NY 12150
+              <a
+                class="venue-link"
+                href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
+                target="_blank"
+                rel="noopener"
+                >Mabee Farm Historic Site</a
+              ><br>1100 Main Street, Rotterdam Junction, NY 12150
             </p>
-            <a
-              class="text-link map-link"
-              href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
-              target="_blank"
-              rel="noopener"
-              >Open in Google Maps
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-pin" />
-              </svg></a
-            >
             <div class="room-preview" data-planning-only>
               <h3>Hampton Inn Schenectady Downtown</h3>
               <p>
@@ -498,6 +516,7 @@
         class="guest-notes layout-width"
         id="questions"
         aria-labelledby="questions-title"
+        data-planning-only
       >
         <div class="notes-heading">
           <svg aria-hidden="true" class="fleur"><use href="#i-fleur" /></svg>
@@ -602,7 +621,7 @@
         </button>
       </section>
     </main>
-    <footer class="site-footer layout-width">
+    <footer class="site-footer layout-width" data-planning-only>
       <a href="#top" class="footer-names">Friedman <i>&amp;</i> Singhal</a
       ><span>September 4, 2027 · Mohawk Valley</span
       ><a href="#top" class="back-top">Back to top ↑</a>
@@ -628,21 +647,22 @@
           <p class="couple-first-names">Johanne &amp; Adi</p>
           <p class="formal-line">invite you to celebrate their marriage</p>
           <p class="formal-date">Saturday, September 4, 2027</p>
-          <p>Mabee Farm Historic Site<br>Rotterdam Junction, New York</p>
-          <p data-planning-only>Please arrive by <mark>4:00 p.m.</mark></p>
           <p>
             <a
-              class="text-link map-link"
+              class="venue-link"
               href="https://www.google.com/maps/search/?api=1&amp;query=Mabee+Farm+Historic+Site%2C+1100+Main+Street%2C+Rotterdam+Junction%2C+NY+12150"
               target="_blank"
               rel="noopener"
-              >Open in Google Maps
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-pin" />
-              </svg></a
-            >
+              >Mabee Farm Historic Site</a
+            ><br>Rotterdam Junction, New York
           </p>
-          <button class="primary-button" data-invitation-rsvp type="button">
+          <p data-planning-only>Please arrive by <mark>4:00 p.m.</mark></p>
+          <button
+            class="primary-button"
+            data-invitation-rsvp
+            type="button"
+            data-planning-only
+          >
             <svg aria-hidden="true" class="icon"><use href="#i-mail" /></svg>
             <span data-response-stage="details">Share your details</span>
             <span data-response-stage="rsvp">Kindly RSVP</span>
@@ -650,11 +670,16 @@
         </div>
       </div>
     </dialog>
-    <noscript
+    <noscript data-planning-only
       ><div class="noscript">
         Enable JavaScript to open the invitation, explore the guide, and
         <span data-response-stage="details">share your details.</span>
         <span data-response-stage="rsvp">save your RSVP.</span>
+      </div></noscript
+    >
+    <noscript data-public-only
+      ><div class="noscript">
+        Enable JavaScript to open the invitation and share your details.
       </div></noscript
     >
   </body>

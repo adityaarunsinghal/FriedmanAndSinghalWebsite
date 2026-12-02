@@ -18,11 +18,13 @@ Open [the local preview](http://127.0.0.1:4173/). For live editing, use `bun run
 
 ## Public and planning views
 
-The main site shows confirmed guest information. The unlisted `/private/` route keeps the planning notes and yellow highlights. It is marked `noindex, nofollow` and has no link from the public page. It is not password-protected; anyone who knows the URL can open it.
+The main site shows only the envelope and “Click me” invitation opener, followed by the keep-in-touch section. The invitation’s Mabee Farm venue line links directly to Google Maps. The public page has no header, guide cards, gallery, FAQs, footer, or details button inside the invitation.
+
+The unlisted `/private/` route keeps the full site, including its header, guide, gallery, FAQs, footer, formal RSVP form, planning notes, and yellow highlights. Its Mabee Farm venue names also link directly to Maps. It is marked `noindex, nofollow` and has no link from the public page. It is not password-protected; anyone who knows the URL can open it.
 
 Both views come from the same `index.html` template. Mark unfinished sections with `data-planning-only` and public replacements with `data-public-only`. `scripts/site-views.mjs` removes the other view's content before serving or building it. A public build fails if a yellow `<mark>` survives, so a draft cannot accidentally become an unhighlighted public claim. To publish a confirmed detail, remove its planning-only marker and draft highlights. The `private/index.html` file is only a build entry point; edit the shared root template.
 
-The build emits `dist/index.html` and `dist/private/index.html`, with shared assets. Both routes use the same details form and existing household edit session.
+The build emits `dist/index.html` and `dist/private/index.html`, with shared assets. Both routes use the same response service and existing household edit session. The private RSVP is functional, not a separate test collector.
 
 ## Share privately with family
 
@@ -42,7 +44,7 @@ Saturday, September 4, 2027 at Mabee Farm Historic Site, 1100 Main Street, Rotte
 
 The planning celebration panel offers Google Calendar directly, plus an `.ics` download for Apple Calendar and other calendar apps. On iOS, the download goes through the system calendar importer; the Google Calendar link opens Google's prefilled event page so guests can choose their Google account and save there. Both options describe the same tentative 4:00 p.m. New York arrival reminder, without an assumed celebration end time. The public page omits both options until the arrival time is confirmed. When changing event details, update both the Google link in `index.html` and `public/private/wedding-weekend.ics`; the calendar tests check that they agree.
 
-The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The arrival time, exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. The public view omits these unfinished arrangements and keeps the confirmed venue, optional tour, parking, gallery, and details form.
+The planning view uses yellow on the details awaiting family decisions. Hampton Inn Schenectady Downtown and a 40-room block are the working example. The arrival time, exact hotel arrangements, cocktail attire, July 15 reply date, catering arrangements, and shuttle pickup details can be revised. The tour time and meeting spot are still open. These details, along with the full guide and gallery, remain in the planning view rather than the pared-down public page.
 
 | Material                                                | Source                                           |
 | ------------------------------------------------------- | ------------------------------------------------ |
@@ -54,7 +56,7 @@ The planning view uses yellow on the details awaiting family decisions. Hampton 
 | Household replies and optional contact fields           | `src/rsvp.ts`, `src/rsvp.css`, `server/rsvp.mjs` |
 | Portable copy generator                                 | `scripts/family-review.mjs`                      |
 
-The deployment album contains 29 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The final three photographs are by the Mohawk River, ending with the couple’s portrait. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
+The planning-view album contains 29 approved photographs. Each has a caption, a date and descriptive alt text in `src/album.ts`. The final three photographs are by the Mohawk River, ending with the couple’s portrait. The tracked files in `public/album/` are the approved export. Additional candidate photos are ignored by Git. Private source documents, the guest workbook, its renderer, the local RSVP database and generated family-review files are excluded.
 
 The canonical guest-planning workbook is the Excel file in Google Drive. Its private link and current editing instructions are in `.local/wedding-workbook/README.md`. Use that handoff for future guest, contact, and room-planning updates. Local Excel copies and generation scripts are historical material; do not treat the former Downloads workbook as current or regenerate over the Drive workbook.
 
@@ -62,7 +64,9 @@ The paper and floral composition drew on [Posy](https://www.rileygrey.com/design
 
 ## Guest details now, formal RSVPs later
 
-The page currently uses `data-response-mode="details"` on the `<html>` element in `index.html`. Guests share the same names, email, phone, and mailing address, plus early availability and hotel-room preferences. The availability choices are Yes, Not sure yet, and No; the hotel question appears only after Yes. These are planning estimates, not formal RSVPs. Dietary questions and the RSVP deadline are hidden, and previously saved dietary preferences are retained.
+The public page uses `data-response-mode="details"` on the `<html>` element in `index.html`. Guests share the same names, email, phone, and mailing address, plus early availability and hotel-room preferences. The availability choices are Yes, Not sure yet, and No; the hotel question appears only after Yes. These are planning estimates, not formal RSVPs. Dietary questions and the RSVP deadline are hidden, and previously saved dietary preferences are retained.
+
+The same source sets `data-private-response-mode="rsvp"` to override the planning route independently. That route retains the formal RSVP labels, attendance choices, dietary fields, and yellow deadline notes.
 
 To open formal RSVPs later, change that one attribute to `data-response-mode="rsvp"` and deploy. The page restores its RSVP labels and dietary questions. A guest returning from the details phase must make a fresh attendance choice; tentative answers are never preselected as formal acceptance. Names, contact information, hotel preferences, and dietary notes carry forward. Confirm and publish the retained planning-view deadline and catering copy before that future release.
 

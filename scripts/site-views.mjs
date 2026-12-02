@@ -48,7 +48,20 @@ export function renderSiteView(source, view) {
         "Public view contains a planning highlight. Add data-planning-only to its draft content.",
       );
     }
-    if (node.tagName === "html") setAttribute(node, "data-site-view", view);
+    if (node.tagName === "html") {
+      setAttribute(node, "data-site-view", view);
+      const privateMode = attribute(node, "data-private-response-mode");
+      if (view === "private" && privateMode) {
+        if (!["details", "rsvp"].includes(privateMode)) {
+          throw new Error(`Unknown private response mode: ${privateMode}`);
+        }
+        setAttribute(node, "data-response-mode", privateMode);
+      }
+    }
+    const publicLabel = attribute(node, "data-public-labelledby");
+    if (view === "public" && publicLabel) {
+      setAttribute(node, "aria-labelledby", publicLabel);
+    }
     if (node.tagName === "head") head = node;
     if (
       node.tagName === "link" &&

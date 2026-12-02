@@ -123,6 +123,84 @@ test("public build rejects planning highlights outside planning-only content", (
   assert.match(renderSiteView(draft, "private"), /<mark>Unconfirmed hotel/);
 });
 
+test("the real site keeps the minimal public page separate from the full private RSVP", async () => {
+  const template = await readFile(
+    new URL("../index.html", import.meta.url),
+    "utf8",
+  );
+  const publicHtml = renderSiteView(template, "public");
+  const privateHtml = renderSiteView(template, "private");
+  const publicNodes = elements(publicHtml);
+  const privateNodes = elements(privateHtml);
+  const publicRoot = publicNodes.find((node) => node.tagName === "html");
+  const privateRoot = privateNodes.find((node) => node.tagName === "html");
+  assert.equal(attr(publicRoot, "data-response-mode"), "details");
+  assert.equal(attr(privateRoot, "data-response-mode"), "rsvp");
+  assert.equal(
+    publicNodes.some((node) =>
+      ["header", "footer", "nav"].includes(node.tagName),
+    ),
+    false,
+  );
+  assert.equal(
+    publicNodes.filter(
+      (node) =>
+        node.tagName === "section" && node.parentNode?.tagName === "main",
+    ).length,
+    2,
+  );
+  for (const tag of ["header", "footer", "nav"]) {
+    assert.ok(privateNodes.some((node) => node.tagName === tag));
+  }
+  for (const id of ["guide", "story", "questions"]) {
+    assert.equal(
+      publicNodes.some((node) => attr(node, "id") === id),
+      false,
+    );
+    assert.equal(
+      privateNodes.some((node) => attr(node, "id") === id),
+      true,
+    );
+  }
+  assert.equal(
+    attr(
+      publicNodes.find((node) => attr(node, "id") === "invitation"),
+      "aria-labelledby",
+    ),
+    "public-invitation-title",
+  );
+  assert.match(publicHtml, /Click me/);
+  assert.doesNotMatch(publicHtml, /Open invitation|Open in Google Maps/);
+  assert.equal(
+    publicNodes.some(
+      (node) => attr(node, "data-invitation-rsvp") !== undefined,
+    ),
+    false,
+  );
+  assert.match(privateHtml, /Open invitation/);
+  assert.doesNotMatch(privateHtml, /Open in Google Maps/);
+  assert.equal(
+    privateNodes.some(
+      (node) => attr(node, "data-invitation-rsvp") !== undefined,
+    ),
+    true,
+  );
+  assert.equal(
+    privateNodes.filter((node) => attr(node, "data-guide") !== undefined)
+      .length,
+    3,
+  );
+  for (const nodes of [publicNodes, privateNodes]) {
+    assert.ok(
+      nodes.some(
+        (node) =>
+          attr(node, "class") === "venue-link" &&
+          attr(node, "href")?.startsWith("https://www.google.com/maps/"),
+      ),
+    );
+  }
+});
+
 test("Vite dev and built preview serve both private URL forms from the canonical template", async () => {
   const root = await mkdtemp(join(tmpdir(), "wedding-site-views-"));
   let dev;

@@ -1615,6 +1615,46 @@ html[data-response-mode="rsvp"] [data-response-stage="details"] {
   display: none;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-site-view="public"] .hero {
+  background: none;
+}
+html[data-site-view="public"] .hero-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: clamp(28px, 5vw, 60px) 0 36px;
+}
+html[data-site-view="public"] .still-life {
+  width: min(100%, 560px);
+  max-height: none;
+  aspect-ratio: 1.53;
+  margin: 0;
+}
+html[data-site-view="public"] .stationery {
+  width: 70%;
+  left: 48%;
+}
+html[data-site-view="public"] .invite-open {
+  min-height: 44px;
+  margin-top: 0;
+  padding: 10px 26px;
+}
+.venue-link {
+  text-decoration: underline;
+  text-decoration-color: #ae989b;
+  text-underline-offset: 4px;
+}
+
 /* Print the guest itinerary and FAQ from the same copy as the invitation. */
 @media print {
   @page {

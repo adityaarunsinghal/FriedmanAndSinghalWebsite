@@ -347,7 +347,7 @@ albumFigure?.addEventListener(
   },
   { passive: true },
 );
-turnPage(0);
+if (albumFrame) turnPage(0);
 
 photoPicker?.addEventListener("toggle", () => {
   if (!photoPicker.open || !thumbnails) return;
