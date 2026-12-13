@@ -16,7 +16,7 @@
     "build:pages": "tsc --noEmit && vite build --mode pages"
   },
   "dependencies": {
-    "@fontsource/source-sans-pro": "5.3.0",
+    "@fontsource/source-sans-pro": "5.3.1",
     "canvas-confetti": "1.9.4",
     "libphonenumber-js": "1.12.40"
   },
